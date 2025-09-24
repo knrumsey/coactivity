@@ -11,7 +11,7 @@ coactivity_scores(
   signed = TRUE,
   mcmc.use = NULL,
   norm = FALSE,
-  plot_it = TRUE,
+  plot_it = FALSE,
   ...
 )
 }

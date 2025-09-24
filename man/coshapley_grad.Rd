@@ -8,7 +8,7 @@ coshapley_grad(
   obj1,
   obj2 = NULL,
   mcmc.use = NULL,
-  use_Vfg = TRUE,
+  use_Vfg = FALSE,
   norm = FALSE,
   plot_it = FALSE,
   ...

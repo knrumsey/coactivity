@@ -99,7 +99,7 @@ activity_scores <- function(obj, k = 1,  mcmc.use = NULL, norm = FALSE, plot_it 
 #' @param ... additional arguments passed to the corresponding `Cfg_bass` function.
 #' @return the co-activity scores
 #' @export
-coactivity_scores <- function(obj1, obj2 = NULL, k = 1, signed = TRUE, mcmc.use = NULL, norm = FALSE, plot_it = TRUE, ...) {
+coactivity_scores <- function(obj1, obj2 = NULL, k = 1, signed = TRUE, mcmc.use = NULL, norm = FALSE, plot_it = FALSE, ...) {
   # Step 1: Get the co-Constantine matrix/matrices (Vfg)
   if (!is.null(obj2)) {
     # Case: both obj1 and obj2 are BASS models
@@ -349,7 +349,7 @@ derSHAP <- function(...) {
 #' @details The analogous quantity for Cfg rather than Cf.
 #' @return A vector or matrix of co-Shapley scores.
 #' @export
-coshapley_grad <- function(obj1, obj2 = NULL, mcmc.use = NULL, use_Vfg=TRUE, norm = FALSE, plot_it = FALSE, ...) {
+coshapley_grad <- function(obj1, obj2 = NULL, mcmc.use = NULL, use_Vfg=FALSE, norm = FALSE, plot_it = FALSE, ...) {
   # Step 1: Construct the list of Cfg matrices
   if (!is.null(obj2)) {
     # obj1 and obj2 are BASS models — compute Cfg
@@ -430,5 +430,5 @@ coshapley_grad <- function(obj1, obj2 = NULL, mcmc.use = NULL, use_Vfg=TRUE, nor
 #' @inheritParams coshapley_grad
 #' @export
 coderSHAP <- function(...) {
-  shapley_grad(...)
+  coshapley_grad(...)
 }
