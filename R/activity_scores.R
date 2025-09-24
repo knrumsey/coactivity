@@ -324,6 +324,16 @@ shapley_grad <- function(obj, mcmc.use = NULL, norm = FALSE, plot_it = FALSE, ..
   return(score_list)
 }
 
+#' Derivative-Based Shapley Values (Alias)
+#'
+#' Alias for [shapley_grad()]. See `?shapley_grad` for documentation.
+#'
+#' @inheritParams shapley_grad
+#' @export
+derSHAP <- function(...) {
+  shapley_grad(...)
+}
+
 
 #' Gradient-Based Co-Shapley Values
 #'
@@ -368,10 +378,12 @@ coshapley_grad <- function(obj1, obj2 = NULL, mcmc.use = NULL, use_Vfg=TRUE, nor
 
   # Step 2: Compute co-Shapley values
   score_list <- lapply(Cfg_list, function(Cfg) {
-    absCfg <- abs(Cfg)
-    phi <- rowSums(absCfg)
-    diagCfg <- diag(Cfg)
-    phi <- 0.5 * (phi + diagCfg)
+    d <- nrow(Cfg)
+    phi <- numeric(d)
+    for (i in 1:d) {
+      row_col_sum <- sum(abs(Cfg[i, ])) + sum(abs(Cfg[, i])) - abs(Cfg[i, i])
+      phi[i] <- 0.5 * (Cfg[i, i] + 0.5 * row_col_sum)
+    }
     if (norm) {
       phi <- phi / sqrt(sum(phi^2))
     }
@@ -409,4 +421,14 @@ coshapley_grad <- function(obj1, obj2 = NULL, mcmc.use = NULL, use_Vfg=TRUE, nor
   }
 
   return(score_list)
+}
+
+#' Derivative-Based Shapley Values (Alias)
+#'
+#' Alias for [coshapley_grad()]. See `?coshapley_grad` for documentation.
+#'
+#' @inheritParams coshapley_grad
+#' @export
+coderSHAP <- function(...) {
+  shapley_grad(...)
 }

@@ -54,3 +54,9 @@ Kfg_bass(mod3_full1, mod3_full2, func.use=xfunc)
 # Combinations
 Kfg_bass(mod1_list,  mod3_full2, func.use=xfunc)
 Kfg_bass(mod2_full1, mod3_full2, func.use=xfunc)
+
+
+
+
+
+

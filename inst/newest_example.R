@@ -23,8 +23,8 @@ round(C_aug_bass(modg2)*6)
 round(Cfg_aug_bass(modf2, modg2)*6)
 
 # Version 3: Fit PCA bass model
-modf3 <- bassPCA(X, yft, center=FALSE)
-modg3 <- bassPCA(X, ygt, center=FALSE)
+modf3 <- bassPCA(X, yft, center=FALSE, n.pc=2)
+modg3 <- bassPCA(X, ygt, center=FALSE, n.pc=2)
 
 round(6*100*C_aug_bass(modf3))
 round(6*100*C_aug_bass(modg3))

@@ -73,8 +73,8 @@ Kfg_bass <- function(mod1, mod2,
     }
     if("bass" %in% class(mod1)){
       if(mod1$func){
-        nfunc <- nrow(mod1$xxfunc)
-        func.use <- mod1$xx.func
+        nfunc <- nrow(mod1$xx.func)
+        func.use <- as.numeric(mod1$xx.func)
       }
     }
   }else{
