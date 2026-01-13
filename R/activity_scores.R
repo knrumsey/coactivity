@@ -191,7 +191,7 @@ coactivity_scores <- function(obj1, obj2 = NULL, k = 1, signed = TRUE, mcmc.use 
 #' @param obj1 Either a BASS model or a matrix (or a list of matrices) with one element per MCMC iteration, corresponding to Cf.
 #' @param obj2 Either a BASS model or a matrix (or a list of matrices) with one element per MCMC iteration, corresponding to Cg.
 #' @param Cfg A matrix or list of matrices corresponding to Cfg. Required if obj1/obj2 are not both BASS models.
-#' @param mcmc.use a vector of indices telling which MCMC draws to use
+#' @param mcmc.use a two-column matrix of MCMC indices corresponding to mod1 and mod2 respectively.
 #' @param ... additional arguments passed to the corresponding `C_bass` or `Cfg_bass` function.
 #' @return A scalar or vector of concordance scores
 #' @export
@@ -200,8 +200,20 @@ concordance <- function(obj1, obj2, Cfg = NULL, mcmc.use = NULL, ...) {
   if (("bass" %in% class(obj1) || "bassBasis" %in% class(obj1)) &&
       ("bass" %in% class(obj2) || "bassBasis" %in% class(obj2))) {
 
-    Cf_list <- C_bass(obj1, mcmc.use = mcmc.use, ...)
-    Cg_list <- C_bass(obj2, mcmc.use = mcmc.use, ...)
+    if(is.null(mcmc.use)){
+      smaller_nbasis <- min(length(obj1$s2), length(obj2$s2))
+      mcmc.use <- cbind(smaller_nbasis, smaller_nbasis)
+    }
+    if(ncol(mcmc.use) != 2){
+      if(ncol(mcmc.use == 1)){
+        mcmc.use <- cbind(mcmc.use, mcmc.use)
+      }else{
+        stop('mcmc.use should be a matrix with two columns')
+      }
+    }
+
+    Cf_list <- C_bass(obj1, mcmc.use = mcmc.use[,1], ...)
+    Cg_list <- C_bass(obj2, mcmc.use = mcmc.use[,2], ...)
     Cfg_list <- Cfg_bass(obj1, obj2, mcmc.use = mcmc.use, ...)
 
     # Ensure each is a list

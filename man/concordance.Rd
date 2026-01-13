@@ -13,7 +13,7 @@ concordance(obj1, obj2, Cfg = NULL, mcmc.use = NULL, ...)
 
 \item{Cfg}{A matrix or list of matrices corresponding to Cfg. Required if obj1/obj2 are not both BASS models.}
 
-\item{mcmc.use}{a vector of indices telling which MCMC draws to use}
+\item{mcmc.use}{a two-column matrix of MCMC indices corresponding to mod1 and mod2 respectively.}
 
 \item{...}{additional arguments passed to the corresponding `C_bass` or `Cfg_bass` function.}
 }
