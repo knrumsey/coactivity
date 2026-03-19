@@ -116,6 +116,10 @@ C_bass_pca_v2 <- function(mod, prior, mcmc.use, func.use, func.true, use_native_
   K <- mod$dat$n.pc
   U <- mod$dat$basis
   nt <- nrow(U)
+
+  if(is.null(func.use)){
+    func.use <- seq(0, 1, length=nt+2)[-c(1, nt+2)]
+  }
   # Convert models
   mod_u_list <- bassPCA2bass_fixed_t(mod, func.use, func.true)
 
