@@ -56,7 +56,7 @@
 #' C3b <- C_bass(mod3_full, func.use=0.5)
 #'
 #' @export
-Kfg_bass <- function(mod1, mod2,
+Cfg_agg_bass <- function(mod1, mod2,
                     prior=NULL, prior_func=function(tt) dunif(tt),
                     mcmc.use=NULL, use_native_scale=FALSE, func.use=NULL,
                     func.true=NULL, pca_method=2,
@@ -171,4 +171,14 @@ Kfg_bass <- function(mod1, mod2,
   }else{
     return(K)
   }
+}
+
+
+#' Deprecated alias for [Cfg_agg_bass()]
+#'
+#' @param ... Arguments passed to [Cfg_agg_bass()].
+#' @export
+Kfg_bass <- function(...) {
+  .Deprecated("Cfg_agg_bass")
+  Cfg_agg_bass(...)
 }
