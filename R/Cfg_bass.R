@@ -15,7 +15,7 @@
 #'
 #' The \code{func.use} argument is used only if \code{mod} is fit to functional response data (using \code{bass()} with \code{xx.func} specified or by using \code{bassPCA}). In the latter case, the functional input is assumed to be between 0 and 1.
 #'
-#' The \code{pca_method} argument is used only when \code{mod} has class bassBasis. When set to 1 (the default), the decomposition theorem is used to estimate C. Otherwise, the model list is converted to a single model using \code{lcbass2bass} and C is found directly. Method 1 is typically faster (especially for multiple func.use), but method 2 gives more flexibility in the choice of prior.
+#' The \code{pca_method} argument is used only when \code{mod} has class bassBasis. When set to 1 (the default), the decomposition theorem is used to estimate C. Otherwise, the model list is converted to a single model using \code{basslc2bass} and C is found directly. Method 1 is typically faster (especially for multiple func.use), but method 2 gives more flexibility in the choice of prior.
 #' @examples
 #' # FRIEDMAN FUNCTION AND SECONDARY FUNCTION
 #' # First input is treated as functional
@@ -69,27 +69,30 @@
 #' @export
 Cfg_bass <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=FALSE, func.use=NULL, func.true=NULL, pca_method=2, verbose=FALSE){
   # HANDLE CASE WHERE mod1 or mod2 IS A LIST
-  if(class(mod1) == "list" && class(mod2) == "list"){
+  if(inherits(mod1, "list") && inherits(mod2, "list")){
     nmods <- length(mod1)
     res <- list()
     for(i in seq_len(nmods)){
-      res[[i]] <- Cfg_bass(mod1[[i]], mod2[[i]], prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose)
+      res[[i]] <- Cfg_bass(mod1[[i]], mod2[[i]], prior=prior, mcmc.use=mcmc.use, use_native_scale=use_native_scale,
+                             func.use=func.use[i], func.true=func.true, pca_method=pca_method, verbose=verbose)
     }
     return(res)
   }else{
-    if(class(mod1) == "list"){
+    if(inherits(mod1, "list")){
       nmods <- length(mod1)
       res <- list()
       for(i in seq_len(nmods)){
-        res[[i]] <- Cfg_bass(mod1[[i]], mod2, prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose)
+        res[[i]] <- Cfg_bass(mod1[[i]], mod2, prior=prior, mcmc.use=mcmc.use, use_native_scale=use_native_scale,
+                             func.use=func.use[i], func.true=func.true, pca_method=pca_method, verbose=verbose)
       }
       return(res)
     }
-    if(class(mod1) == "list"){
+    if(inherits(mod2, "list")){
       nmods <- length(mod2)
       res <- list()
       for(i in seq_len(nmods)){
-        res[[i]] <- Cfg_bass(mod1, mod2[[i]], prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose)
+        res[[i]] <- Cfg_bass(mod1, mod2[[i]], prior=prior, mcmc.use=mcmc.use, use_native_scale=use_native_scale,
+                             func.use=func.use[i], func.true=func.true, pca_method=pca_method, verbose=verbose)
       }
       return(res)
     }
@@ -156,7 +159,10 @@ Cfg_bass <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=FAL
 
   # Case 4: At least one of the models is BASS PCA
   if ("bassBasis" %in% class(mod1) || "bassBasis" %in% class(mod2)) {
-    if (is.null(func.use)) func.use <- mod1$xx.func
+    if (is.null(func.use)) {
+      pca_mod <- if (inherits(mod1, "bassBasis")) mod1 else mod2
+      func.use <- if (is.null(func.true)) seq(0, 1, length.out=nrow(pca_mod$dat$basis)) else func.true
+    }
     if(pca_method == 1){
       return(Cfg_bass_pca_v1(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose))
     }else{

@@ -9,9 +9,9 @@ bassPCA2bass_fixed_t(bassPCA, func.use, func.true = NULL)
 \arguments{
 \item{bassPCA}{A bassBasis model object (from bassPCA() function).}
 
-\item{func.use}{A numeric vector of fixed values for the functional variable \( t \).}
+\item{func.use}{A numeric vector of fixed values within the functional grid, in the same units as func.true.}
 
-\item{func.true}{An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).}
+\item{func.true}{An optional strictly increasing functional grid with length nrow(bassPCA$dat$basis). Defaults to equally spaced values from 0 to 1.}
 }
 \value{
 A list of BASS models for each \( t \)-value (or a single model if length(func.use) == 1).
@@ -22,7 +22,7 @@ For each specified \( t \)-value, calculates the contribution of the functional 
 to the tensor product basis functions and returns a modified BASS model.
 }
 \details{
-Since bassPCA doesn't
+Basis weights, response means and response scales are interpolated linearly on the functional grid. At a grid point, the converted model reproduces the fitted PCA response, including centering and scaling.
 }
 \examples{
 f<-function(x, t){

@@ -21,10 +21,13 @@ basslc2bass(
 
 \item{yy}{The data vector. When unspecified, y is taken as the linear combination of responses for the individual bass models.}
 
-\item{mcmc.use}{set of indices telling which mcmc draws to use.}
+\item{mcmc.use}{set of indices telling which mcmc draws to use. The selected order and repeated indices are preserved.}
+}
+\value{
+A scalar BASS model with one stored draw per selected index. Duplicate basis functions are combined and constant terms are included in the intercept.
 }
 \description{
-A linear combination of BASS models is also a BASS model. This function takes a list of BASS models (all with the same data matrix xx.des)
+A linear combination of BASS models with the same spline degree is also a BASS model. This function takes a list of BASS models (all with the same data matrix xx.des and native input ranges)
 and returns the resulting linear combination as a new BASS model.
 One useful application of this function is to convert bassPCA to bass for a fixed time point.
 Does not currently work for bass models with functional or categorical inputs.

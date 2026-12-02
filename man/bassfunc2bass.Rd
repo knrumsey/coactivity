@@ -11,8 +11,7 @@ bassfunc2bass(bfm)
 }
 \description{
 The argument to this function is the output of a \code{bass()} call when a single functional variable is specified using the \code{xx.func} argument.
-Note that the resulting model may not be a valid bass object for some applications,
-but the resulting model can be passed to \code{coactivity::C_bass()} and related functions.
+Design and functional inputs are combined into a scalar-response model. For prediction, supply the original design inputs followed by the functional inputs, all in their native coordinates. The model can also be passed to \code{coactivity::C_bass()} and related functions.
 }
 \examples{
 # simulate data (Friedman function with first variable as functional)

@@ -51,7 +51,7 @@ E_bass <- function(mod, prior=NULL, mcmc.use=NULL, func.use=NULL, verbose=FALSE)
       func.use <- seq(0, 1, length.out=nrow(mod$dat$xx))
     }
     # Convert to univariate bass models
-    mod_t <- bassPCA2bass_fixed_t(mod, func.use, verbose)
+    mod_t <- bassPCA2bass_fixed_t(mod, func.use)
     if(length(func.use) > 1){
       res <- list()
       for(i in seq_along(func.use)){

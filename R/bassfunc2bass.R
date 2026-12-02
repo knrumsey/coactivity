@@ -1,8 +1,7 @@
 #' Convert functional BASS model to BASS model
 #'
 #' The argument to this function is the output of a \code{bass()} call when a single functional variable is specified using the \code{xx.func} argument.
-#' Note that the resulting model may not be a valid bass object for some applications,
-#' but the resulting model can be passed to \code{coactivity::C_bass()} and related functions.
+#' Design and functional inputs are combined into a scalar-response model. For prediction, supply the original design inputs followed by the functional inputs, all in their native coordinates. The model can also be passed to \code{coactivity::C_bass()} and related functions.
 #'
 #' @param bfm an object of class bass, where a functional variable has been specified.
 #' @export
@@ -29,135 +28,60 @@
 #' C <- C_bass(mod)
 #' @export
 bassfunc2bass <- function(bfm){
-  if(bfm$pfunc == 0){
+  if (bfm$pfunc == 0) {
     warning("No functional variable detected")
     return(bfm)
   }
-  # First manipulate X and y into long form
-  nx <- nrow(bfm$y)
-  nt <- ncol(bfm$y)
-  nmc <- length(bfm$nbasis)
-  n <- length(bfm$y)
+  nx <- nrow(bfm$xx.des)
+  nt <- nrow(bfm$xx.func)
   pd <- bfm$pdes
   pf <- bfm$pfunc
-  p <- pd + pf
-  tt <- bfm$xx.func
-
-  # Reformat the data
-  XX <- cbind(
-        kronecker(rep(1, nt), bfm$xx.des),
-        kronecker(bfm$xx.func, rep(1, nx))
-  )
-
-  yy <- as.vector(bfm$y)
-  if(!is.null(bfm$yhat)){
-    yyhat.mean <- as.vector(bfm$yhat.mean)
-    yyhat <- t(apply(bfm$yhat, 1, function(mat) as.vector(mat)))
-  }else{
-    yyhat <- NULL
-    yyhat.mean <- NULL
-  }
-
-
-  # Get information about bass
-  nm <- bfm$n.models
-  nbasis <- bfm$nbasis
-  maxBasis <- max(nbasis)
-  maxInt <- bfm$maxInt.des + bfm$maxInt.func
-
-  # Change the variable indicator for functional variable
-  bfm$vars.func <- bfm$vars.func + pd
-
-  # Combine information
-  n.int <- bfm$n.int.des + bfm$n.int.func
-  signs <- abind_custom(bfm$signs.des, bfm$signs.func, along=3)
-  knots <- abind_custom(bfm$knotInd.des, bfm$knotInd.func, along=3)
-  knotInds <- abind_custom(bfm$knotInd.des, bfm$knotInd.func, along=3)
-  vars  <- abind_custom(bfm$vars.des, bfm$vars.func, along=3)
-  range <- cbind(bfm$range.des, bfm$range.func)
-
-  for(i in 1:nm){
-    mcmc_iter <- which(bfm$model.lookup == i)
-    nbasis_curr <- max(nbasis[mcmc_iter])
-    for(j in seq_len(nbasis_curr)){
-      # Fix knots so that they have data values, rather than indices
-      knotInd_curr <- knotInds[i,j,]
-      knot_curr <- knots[i,j,]
-      vars_curr <- vars[i,j,]
-      not_na_inds <- which(!is.na(knot_curr))
-      if(maxInt %in% not_na_inds){
-        # add time variable
-        ind_old <- knot_curr[maxInt]
-        ind_new <- (ind_old - 1) * nt + 1
-        knot_curr[maxInt] <- tt[ind_old]
-        knotInd_curr[maxInt] <- ind_new
-        not_na_inds <- not_na_inds[-length(not_na_inds)]
-      }
-      if(length(not_na_inds) > 0){
-        knot_inds <- cbind(knotInd_curr[not_na_inds], vars_curr[not_na_inds])
-        knot_curr[not_na_inds] <- XX[knot_inds]
-      }
-      #if(any(knot_curr == 1, na.rm=TRUE)) browser()
-      knots[i,j,] <- knot_curr
-
-      # Shift vectors so that NAs occur at the end
-      # This needs to be generalized if we want to allow for pfunc > 1
-      nint_curr <- n.int[i,j]
-      if(is.na(knot_curr[nint_curr])){
-        knots[i,j,nint_curr] <- knots[i,j,maxInt]
-        knots[i,j,maxInt]    <- NA
-
-        knotInds[i,j,nint_curr] <- knotInds[i,j,maxInt]
-        knotInds[i,j,maxInt]    <- NA
-
-        signs[i,j,nint_curr] <- signs[i,j,maxInt]
-        signs[i,j,maxInt]    <- NA
-
-        vars[i,j,nint_curr] <- vars[i,j,maxInt]
-        vars[i,j,maxInt]    <- NA
-      }
+  out <- bfm
+  out$xx.des <- cbind(bfm$xx.des[rep(seq_len(nx), nt), , drop=FALSE],
+                      bfm$xx.func[rep(seq_len(nt), each=nx), , drop=FALSE])
+  out$range.des <- cbind(bfm$range.des, bfm$range.func)
+  out$y <- as.vector(bfm$y)
+  if (!is.null(bfm$yhat)) out$yhat <- matrix(bfm$yhat, nrow=length(bfm$nbasis))
+  out$yhat.mean <- as.vector(bfm$yhat.mean)
+  out$yat.mean <- out$yhat.mean # Retain the historical spelling as a quiet alias.
+  maxInt <- dim(bfm$knotInd.des)[3L] + dim(bfm$knotInd.func)[3L]
+  dims <- c(dim(bfm$knotInd.des)[1:2], maxInt)
+  indices <- signs <- vars <- array(NA_real_, dims)
+  out$n.int.des <- bfm$n.int.des + bfm$n.int.func
+  for (model in unique(bfm$model.lookup)) {
+    M <- bfm$nbasis[match(model, bfm$model.lookup)]
+    for (m in seq_len(M)) {
+      des <- seq_len(bfm$n.int.des[model, m])
+      fun <- seq_len(bfm$n.int.func[model, m])
+      dest <- seq_len(length(des) + length(fun))
+      # Expanded rows are ordered in blocks of nx, one block per functional row.
+      indices[model, m, dest] <- c(bfm$knotInd.des[model, m, des],
+                                  (bfm$knotInd.func[model, m, fun] - 1L) * nx + 1L)
+      signs[model, m, dest] <- c(bfm$signs.des[model, m, des], bfm$signs.func[model, m, fun])
+      vars[model, m, dest] <- c(bfm$vars.des[model, m, des], pd + bfm$vars.func[model, m, fun])
     }
   }
-
-  out <- bfm
-  # Replace data fields
-  out$xx.des <- XX
-  out$y <- yy
-  out$yhat <- yyhat
-  out$yat.mean <- yyhat.mean
-  out$p <- p
-
-  # Add new fields
-  out$n.int.des <- n.int
+  out$knotInd.des <- indices
   out$signs.des <- signs
-  out$vars.des  <- vars
-  out$knots.des <- knots
-  out$knotInd.des <- knotInds
-  out$pdes      <- p
-  out$maxInt.des<- maxInt
-  out$range.des <- range
-  out$cx <- c(out$cx, rep("numeric", pf))
-  if(out$cat){
-    out$type <- "_des_cat"
-  }else{
-    out$type <- "_des"
-  }
+  out$vars.des <- vars
+  out$knots.des <- conversion_knot_values(out)
+  out$maxInt.des <- maxInt
+  out$pdes <- pd + pf
+  out$cx <- c(bfm$cx, rep("numeric", pf))
+  out$p <- length(out$cx)
+  if (isTRUE(bfm$cat)) out$xx.cat <- bfm$xx.cat[rep(seq_len(nx), nt), , drop=FALSE]
+  conversion_remove_functional(out)
+}
 
-  # Remove invalid fields
-  out$des.basis <- NULL
-  out$func.basis <- NULL
-  out$curr.list <- NULL
-
-  # Remove functional fields
-  out$pfunc     <- 0
-  out$n.int.func <- NULL
-  out$signs.func <- NULL
-  out$vars.func <- NULL
-  out$knotInd.func <- NULL
-  out$range.func <- NULL
-  out$maxInt.func <- NULL
-  out$func      <- FALSE
-  out$wasfunc   <- TRUE # Use this to flag (in C_bass) that knots are not indices.
-  class(out)    <- c("bass")
-  return(out)
+conversion_remove_functional <- function(mod) {
+  mod$des.basis <- mod$func.basis <- mod$curr.list <- NULL
+  mod$n.int.func <- mod$signs.func <- mod$vars.func <- mod$knotInd.func <- NULL
+  mod$range.func <- mod$maxInt.func <- NULL
+  mod$pfunc <- 0
+  mod$func <- FALSE
+  mod$wasfunc <- TRUE
+  mod$type <- if (isTRUE(mod$cat)) "_des_cat" else "_des"
+  mod$des <- TRUE
+  class(mod) <- "bass"
+  mod
 }

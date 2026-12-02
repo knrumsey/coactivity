@@ -5,11 +5,11 @@
 #' to the tensor product basis functions and returns a modified BASS model.
 #'
 #' @param bassPCA A bassBasis model object (from bassPCA() function).
-#' @param func.use A numeric vector of fixed values for the functional variable \( t \).
-#' @param func.true An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).
+#' @param func.use A numeric vector of fixed values within the functional grid, in the same units as func.true.
+#' @param func.true An optional strictly increasing functional grid with length nrow(bassPCA$dat$basis). Defaults to equally spaced values from 0 to 1.
 #' @return A list of BASS models for each \( t \)-value (or a single model if length(func.use) == 1).
 #' @details
-#' Since bassPCA doesn't
+#' Basis weights, response means and response scales are interpolated linearly on the functional grid. At a grid point, the converted model reproduces the fitted PCA response, including centering and scaling.
 #'
 #' @examples
 #' f<-function(x, t){
@@ -27,52 +27,32 @@
 #' mod3 <- bassPCA2bass_fixed_t(mod3_full, 0.5)
 #' @export
 bassPCA2bass_fixed_t <- function(bassPCA, func.use, func.true=NULL) {
-  if (class(bassPCA) != "bassBasis") {
-    stop("bassPCA must have class 'bassBasis'.")
+  if (!inherits(bassPCA, "bassBasis")) stop("bassPCA must have class 'bassBasis'")
+  U <- bassPCA$dat$basis
+  nt <- nrow(U)
+  if (is.null(func.true)) func.true <- seq(0, 1, length.out=nt)
+  if (!is.numeric(func.true) || length(func.true) != nt || any(!is.finite(func.true)) ||
+      is.unsorted(func.true, strictly=TRUE)) {
+    stop("func.true must be a strictly increasing finite grid with one value per basis row")
   }
-
-  # Extract key quantities
+  if (!is.numeric(func.use) || any(!is.finite(func.use)) ||
+      any(func.use < min(func.true) | func.use > max(func.true))) {
+    stop("func.use must contain finite values within the functional grid")
+  }
   mod_list <- bassPCA$mod.list
   K <- bassPCA$dat$n.pc
-  U <- bassPCA$dat$basis
-  Y <- bassPCA$dat$y
-  nt <- nrow(U)
-
-  mu <- approx(seq(0,1,length.out=nt),
-                 bassPCA$dat$y.m,
-                 func.use)$y
-
-  sigma <- approx(seq(0,1,length.out=nt),
-                  bassPCA$dat$y.s,
-                  func.use)$y
-
-  # Get weights matrix
-  wts <- matrix(NA, nrow=length(func.use), ncol=K)
-  for(k in 1:K){
-    wts[,k] <- get_u(func.use, U, k)
+  if (length(mod_list) != K || ncol(U) != K) stop("PCA basis and component model counts do not match")
+  interpolate <- function(y, at) {
+    if (length(y) == 1L) return(rep(y, length(at)))
+    approx(func.true, y, at)$y
   }
-
-  # Get univariate BASS model
-  res <- list()
-  cnt <- 1
-  for(t_val in func.use){
-    # Interpolate to find y, y.m, and y.s
-    yy <- apply(Y, 1, function(y) approx(seq(0, 1, length.out=nt),
-                                  y,
-                                  t_val)$y)
-
-    # Convert linear combination to bass
-    res[[cnt]] <- basslc2bass(mod_list,
-                              weights=sigma[cnt] * wts[cnt,],
-                              offset=mu[cnt],
-                              yy=yy)
-    cnt <- cnt + 1
-  }
-
-  # Return a single model if func.use has length 1
-  if (length(func.use) == 1) {
-    return(res[[1]])
-  } else {
-    return(res)
-  }
+  mu <- interpolate(bassPCA$dat$y.m, func.use)
+  sigma <- interpolate(bassPCA$dat$y.s, func.use)
+  wts <- vapply(seq_len(K), function(k) interpolate(U[, k], func.use), numeric(length(func.use)))
+  dim(wts) <- c(length(func.use), K)
+  res <- lapply(seq_along(func.use), function(i) {
+    yy <- apply(bassPCA$dat$y, 1, interpolate, at=func.use[i])
+    basslc2bass(mod_list, weights=sigma[i] * wts[i, ], offset=mu[i], yy=yy)
+  })
+  if (length(res) == 1L) res[[1L]] else res
 }

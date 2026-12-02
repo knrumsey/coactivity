@@ -9,7 +9,7 @@ bassfunc2bass_fixed_t(bassfunc, func.use, verbose = FALSE)
 \arguments{
 \item{bassfunc}{A BASS model object (with functional variables).}
 
-\item{func.use}{A numeric vector of fixed values for the functional variable \( t \).}
+\item{func.use}{A numeric vector of fixed values on BASS's normalized functional scale, typically [0, 1]. This retains the existing convention, including when the original functional input has a non-unit range.}
 
 \item{verbose}{logical; should progress be displayed?}
 }
@@ -20,6 +20,9 @@ A list of BASS models for each \( t \)-value (or a single model if length(func.u
 Extracts the BASS model(s) corresponding to fixed values of the functional variable.
 For each specified \( t \)-value, calculates the contribution of the functional variable
 to the tensor product basis functions and returns a modified BASS model.
+}
+\details{
+Fixes one functional variable. Returned models retain the original design-input ranges and observation-noise draws. Their predictions equal the original model evaluated at the corresponding native functional value; constant time-only terms contribute to the intercept for continuous-input models.
 }
 \examples{
 # Simulate bass models for each of the three cases
@@ -33,14 +36,11 @@ x<-matrix(runif(n*9),n,9) # 9 non-functional variables, only first 4 matter
 X<-cbind(rep(xfunc,each=n),kronecker(rep(1,nfunc),x)) # to get y
 y<-matrix(f(X),nrow=n)
 
-# Scalar response
-X <- lhs::randomLHS(500, 5)
-y <- f(X)
-bassfunc <- bass(x, y, xx.func=xfunc)
+mod_func <- BASS::bass(x, y, xx.func=xfunc)
 
 # Extract the BASS model for t = 0.5
-mod_fixed <- funcbass2bass_fixed_t(mod_func, func.use = 0.5)
+mod_fixed <- bassfunc2bass_fixed_t(mod_func, func.use = 0.5)
 
 # Extract models for multiple t values
-mods_fixed <- funcbass2bass_fixed_t(mod_func, func.use = c(0.5, 0.75))
+mods_fixed <- bassfunc2bass_fixed_t(mod_func, func.use = c(0.5, 0.75))
 }

@@ -59,11 +59,12 @@
 #'
 #' @export
 C_bass <- function(mod, prior=NULL, mcmc.use=NULL, use_native_scale=FALSE, func.use=NULL, func.true=NULL, pca_method=2, verbose=FALSE){
-  if(class(mod) == "list"){
+  if(inherits(mod, "list")){
     nmods <- length(mod)
     res <- list()
     for(i in seq_len(nmods)){
-      res[[i]] <- C_bass(mod[[i]], prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose)
+      res[[i]] <- C_bass(mod[[i]], prior=prior, mcmc.use=mcmc.use, use_native_scale=use_native_scale,
+                         func.use=func.use[i], func.true=func.true, pca_method=pca_method, verbose=verbose)
     }
     return(res)
   }
@@ -118,7 +119,7 @@ C_bass_pca_v2 <- function(mod, prior, mcmc.use, func.use, func.true, use_native_
   nt <- nrow(U)
 
   if(is.null(func.use)){
-    func.use <- seq(0, 1, length=nt+2)[-c(1, nt+2)]
+    func.use <- if (is.null(func.true)) seq(0, 1, length=nt+2)[-c(1, nt+2)] else func.true
   }
   # Convert models
   mod_u_list <- bassPCA2bass_fixed_t(mod, func.use, func.true)
@@ -127,7 +128,7 @@ C_bass_pca_v2 <- function(mod, prior, mcmc.use, func.use, func.true, use_native_
   cnt <- 1
   for(t_val in func.use){
     # Convert linear combination to bass
-    mod_curr <- mod_u_list[[cnt]]
+    mod_curr <- if (length(func.use) == 1L) mod_u_list else mod_u_list[[cnt]]
     res[[cnt]] <- C_bass_univariate(mod_curr, prior, mcmc.use, use_native_scale, verbose)
     cnt <- cnt + 1
   }
