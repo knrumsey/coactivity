@@ -517,7 +517,8 @@ XI_FUNC_TNORM_SVW <- function(pow, a, b, prior, ell){
   }
   if(pow == 2){
     Z1     <- dnorm(AA) - dnorm(BB)
-    Z2     <- Delta1 - AA*dnorm(AA) - BB*dnorm(BB)
+    # Integral of z^2 * phi(z): Phi(z) - z * phi(z).
+    Z2     <- Delta1 + AA*dnorm(AA) - BB*dnorm(BB)
     term   <- 2*sigma*mu*Z1 + sigma^2*Z2
   }
   res <- Delta1*mu^pow/Delta2 + term/Delta2
