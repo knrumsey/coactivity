@@ -33,7 +33,7 @@ is independent uniform inputs over the model's training ranges.}
 
 \item{func.true}{An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).}
 
-\item{pca_method}{takes value 1 or 2 to indicate which method should be used for estimating C. See details.}
+\item{pca_method}{The supported method is 2 (the default): convert the PCA expansion to a scalar BASS model at each time.}
 
 \item{verbose}{logical; should progress be displayed?}
 }

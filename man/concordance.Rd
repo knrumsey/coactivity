@@ -18,7 +18,7 @@ concordance(obj1, obj2, Cfg = NULL, mcmc.use = NULL, ...)
 \item{...}{additional arguments passed to the corresponding `C_bass` or `Cfg_bass` function.}
 }
 \value{
-A scalar or vector of concordance scores
+A scalar or vector of concordance scores, or a list by time when multiple posterior draws are requested at multiple times. All three moments use the same input prior; the default is uniform over the first model's training ranges.
 }
 \description{
 This function computes the concordance between two models

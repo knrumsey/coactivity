@@ -28,7 +28,7 @@ C_bass(
 
 \item{func.true}{An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).}
 
-\item{pca_method}{takes value 1 or 2 to indicate which method should be used for estimating C. See details.}
+\item{pca_method}{The supported method is 2 (the default): convert the PCA expansion to a scalar BASS model at each time.}
 
 \item{verbose}{logical; should progress be displayed?}
 }
@@ -43,7 +43,7 @@ The C matrices are computed using inputs which are scaled to (0, 1). The \code{u
 
 The \code{func.use} argument is used only if \code{mod} is fit to functional response data (using \code{bass()} with \code{xx.func} specified or by using \code{bassPCA}). In the latter case, the functional input is assumed to be between 0 and 1.
 
-The \code{pca_method} argument is used only when \code{mod} has class bassBasis. When set to 1 (the default), the decomposition theorem is used to estimate C. Otherwise, the model list is converted to a single model using \code{basslc2bass} and C is found directly. Method 1 is typically faster (especially for multiple func.use), but method 2 gives more flexibility in the choice of prior.
+For bassBasis models, \code{pca_method=2} is supported. The default time grid includes the basis grid endpoints, or uses \code{func.true} when supplied. Analytic moments require degree-one splines and continuous inputs; Monte Carlo methods support higher spline degrees.
 }
 \examples{
 # FRIEDMAN FUNCTION

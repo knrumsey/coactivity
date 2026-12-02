@@ -30,6 +30,9 @@ An array of gradient evaluations. First dimension indexes MCMC iteration, second
 This function behaves similarly to the predict.bass method, except that it returns
 predictions for the gradient of f.
 }
+\details{
+Higher spline degrees are differentiated explicitly. With positive smoothing_width, the same smoothed hinge is used for every factor in each tensor-product basis. Categorical inputs are not supported.
+}
 \examples{
 #' # simulate data (Friedman function with first variable as functional)
 n <- 500

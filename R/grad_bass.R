@@ -9,6 +9,7 @@
 #' @param smoothing_width When positive, splines are replaced with smooth differentiable alternatives.
 #' @param verbose logical; should progress be displayed
 #' @export
+#' @details Higher spline degrees are differentiated explicitly. With positive smoothing_width, the same smoothed hinge is used for every factor in each tensor-product basis. Categorical inputs are not supported.
 #' @return An array of gradient evaluations. First dimension indexes MCMC iteration, second dimension indexes input location, third dimension indexes the input variable. Derivatives are with respect to the native input coordinates.
 #' @examples
 #' #' # simulate data (Friedman function with first variable as functional)
@@ -26,6 +27,12 @@ gradient_bass <- function(object, newdata, mcmc.use=NULL, smoothing_width=0, ver
   if(is.null(mcmc.use)){
     mcmc.use <- seq_along(object$nbasis)
   }
+  validate_bass_calculus(object, analytic=FALSE)
+  mcmc.use <- bass_draws(mcmc.use, object)
+  if (length(smoothing_width) != 1L || !is.finite(smoothing_width) || smoothing_width < 0)
+    stop("smoothing_width must be a finite nonnegative number")
+  degree <- if (is.null(object$degree)) 1 else object$degree
+  if (length(degree) != 1L || !is.finite(degree) || degree < 1) stop("Invalid spline degree")
   X <- BASS:::scale_range_mat(newdata, object$range.des)
   ranges <- apply(object$range.des, 2, diff)
   n <- nrow(X)
@@ -57,7 +64,9 @@ gradient_bass <- function(object, newdata, mcmc.use=NULL, smoothing_width=0, ver
       }
 
       # Account for Devin's scaling factors
-      d <- 1/((signs + 1)/2 - signs*knots)
+      normalizers <- (signs + 1)/2 - signs*knots
+      if (inherits(object, "gbass") || any(normalizers == 0)) normalizers[] <- 1
+      d <- 1/normalizers
       signs <- signs*d
 
       # Loop only over variables in vars (u_{im} = 1)
@@ -68,7 +77,9 @@ gradient_bass <- function(object, newdata, mcmc.use=NULL, smoothing_width=0, ver
         for(i in 1:n){
           # Compute h_jm'(x_j)
           #h_prime <- beta[m] * signs[ind] * as.numeric(signs[ind] * (X[i, j] - knots[ind]) > 0)
-          h_prime <- beta[m] * signs[ind] * d_softplus(signs[ind] * (X[i, j] - knots[ind]), smoothing_width)
+          z <- signs[ind] * (X[i, j] - knots[ind])
+          h_prime <- beta[m] * degree * signs[ind] * d_softplus(z, smoothing_width) *
+            softplus(z, smoothing_width)^(degree-1)
 
           # Compute product of h_km(x_k) for k != j
           vars_left <- vars[-ind]
@@ -80,7 +91,7 @@ gradient_bass <- function(object, newdata, mcmc.use=NULL, smoothing_width=0, ver
             #res_prod <- res_prod * as.numeric(signs_left[k] * (X[i, jprime] - knots_left[k]) > 0)
             #hinge_val <- signs_left[k] * (X[i, jprime] - knots_left[k])
             #hing_val <- pmax(hinge_val, 0)
-            hinge_val <- softplus(signs_left[k] * (X[i, jprime] - knots_left[k]))
+            hinge_val <- softplus(signs_left[k] * (X[i, jprime] - knots_left[k]), smoothing_width)^degree
             res_prod  <- res_prod * hinge_val
           }
           curr[i] <- h_prime * res_prod
@@ -97,7 +108,7 @@ softplus <- function(z, tau = 0) {
   if (tau == 0) {
     pmax(z, 0)
   } else {
-    log1p(exp(z / tau)) * tau
+    pmax(z, 0) + tau * log1p(exp(-abs(z) / tau))
   }
 }
 

@@ -46,9 +46,9 @@ round(Cfg_aug_bass(modf2, modg2)*72)
 modf3 <- bassPCA(X, yft, center=FALSE, n.pc=2)
 modg3 <- bassPCA(X, ygt, center=FALSE, n.pc=3)
 
-round(72*100*C_aug_bass(modf3))
-round(72*100*C_aug_bass(modg3))
-round(72*100*Cfg_aug_bass(modf3, modg3))
+round(72*C_aug_bass(modf3))
+round(72*C_aug_bass(modg3))
+round(72*Cfg_aug_bass(modf3, modg3))
 
 
 

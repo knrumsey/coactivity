@@ -11,7 +11,7 @@
 #' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
 #' @param func.true An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).
-#' @param pca_method takes value 1 or 2 to indicate which method should be used for estimating C. See details.
+#' @param pca_method The supported method is 2 (the default): convert the PCA expansion to a scalar BASS model at each time.
 #' @param verbose logical; should progress be displayed?
 #' @return A list representing the posterior distribution of the Constantine matrix.
 #' @details Inputs are sampled in native coordinates. With \code{use_native_scale=TRUE}, the matrix uses derivatives with respect to those coordinates. The default \code{FALSE} returns derivatives with respect to inputs normalized to [0, 1] over each model's training ranges.
@@ -78,20 +78,16 @@ C_bass_mc <- function(mod, n_mc = 1e4, prior=NULL, mcmc.use=NULL, use_native_sca
     }
   }else if("bassBasis" %in% class(mod)){
     if (is.null(func.use)) func.use <- if (is.null(func.true)) seq(0, 1, length.out=nrow(mod$dat$basis)) else func.true
-    if(pca_method == 1){
-      C_bass_pca_v1_mc(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = n_mc)
-    }else{
-      C_bass_pca_v2_mc(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = n_mc)
-    }
+    if (!identical(pca_method, 2) && !identical(pca_method, 2L)) stop("Only pca_method=2 is supported")
+    C_bass_pca_v2_mc(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = n_mc)
 
   }else{
-    return("mod should be a fitted bass model")
+    stop("mod should be a fitted bass model")
   }
 }
 
 C_bass_pca_v1_mc <- function(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = 1e4){
-  warning("Not currently supported. Use pca_method=2")
-  return(TRUE)
+  stop("Only pca_method=2 is supported")
 }
 
 C_bass_pca_v2_mc <- function(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = 1e4){
@@ -176,7 +172,7 @@ C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_sc
 #' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
 #' @param func.true An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).
-#' @param pca_method takes value 1 or 2 to indicate which method should be used for estimating C. See details.
+#' @param pca_method The supported method is 2 (the default): convert the PCA expansion to a scalar BASS model at each time.
 #' @param verbose logical; should progress be displayed?
 #' @return A list representing the posterior distribution of the Constantine matrix.
 #' @details Inputs are sampled in native coordinates. With \code{use_native_scale=TRUE}, the matrix uses derivatives with respect to those coordinates. The default \code{FALSE} returns derivatives with respect to inputs normalized to [0, 1] over each model's training ranges.
@@ -219,6 +215,7 @@ C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_sc
 Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=FALSE, func.use=NULL, func.true=NULL, pca_method=2, verbose=FALSE, n_mc=1e4){
   # HANDLE CASE WHERE mod1 or mod2 IS A LIST
   if(inherits(mod1, "list") && inherits(mod2, "list")){
+    if (length(mod1) != length(mod2)) stop("Model lists must have the same length")
     nmods <- length(mod1)
     res <- list()
     for(i in seq_len(nmods)){
@@ -315,17 +312,13 @@ Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=
       pca_mod <- if (inherits(mod1, "bassBasis")) mod1 else mod2
       func.use <- if (is.null(func.true)) seq(0, 1, length.out=nrow(pca_mod$dat$basis)) else func.true
     }
-    if(pca_method == 1){
-      return(Cfg_bass_pca_v1_mc(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=n_mc))
-    }else{
-      return(Cfg_bass_pca_v2_mc(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=n_mc))
-    }
+    if (!identical(pca_method, 2) && !identical(pca_method, 2L)) stop("Only pca_method=2 is supported")
+    return(Cfg_bass_pca_v2_mc(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=n_mc))
   }
 }
 
 Cfg_bass_pca_v1_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=1e4){
-  warning("Not currently supported. Please use pca_version = 2.")
-  return(TRUE)
+  stop("Only pca_method=2 is supported")
 }
 
 Cfg_bass_pca_v2_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=1e4){

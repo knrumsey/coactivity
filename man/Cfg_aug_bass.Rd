@@ -19,13 +19,13 @@ Cfg_aug_bass(
 
 \item{mod2}{second fitted (functional) BASS model. The output of the bass() or bassPCA() functions.}
 
-\item{prior}{a list, like one returned by the \code{build_prior()} function. See the documentation for details.}
+\item{prior}{Independent marginal priors in native coordinates. For PCA models, supply the input marginals followed by one time marginal. Defaults to uniform distributions over the training input ranges and functional grid.}
 
 \item{mcmc.use}{a vector of indices telling which mcmc draws to use}
 
 \item{use_native_scale}{logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..}
 
-\item{func.true}{What are the true values of the functional variable, for a bassPCA model?}
+\item{func.true}{A strictly increasing native time grid for a bassBasis model, with one value per basis row and at least two points. Defaults to equally spaced values on [0, 1].}
 
 \item{verbose}{logical; should progress be displayed?}
 }
@@ -37,6 +37,21 @@ Closed form estimator of the Cfg_aug matrix using a functional BASS model
 }
 \details{
 The posterior distribution of the augmented C matrix. Note that mod must be a functional bass model; either a \code{bass()} call with \code{xx.func} specified, or an object of class \code{bassBasis} such as the output of a \code{bassPCA()} call.
+
+For PCA models, the reconstructed response is the time-varying mean plus the
+time-varying response scale times the basis expansion. All intercept, mean,
+and scale terms are included. Basis weights, response means and response
+scales are interpolated linearly, consistently with \code{bassPCA2bass_fixed_t}.
+Products and time derivatives of this reconstruction are integrated interval
+by interval. Uniform time priors use exact polynomial integration; other
+supported continuous priors use numerical integration, conditioned on their
+truncation bounds. The time prior must be supported within the supplied grid.
+Both PCA models must use that grid in a cross calculation.
+
+With \code{use_native_scale=FALSE}, time derivatives are with respect to time
+normalized over the full functional grid, just as input derivatives use the
+normalized training ranges. With \code{TRUE}, all derivatives use native units.
+Scalar component moments require continuous inputs and degree-one splines.
 }
 \examples{
 # FRIEDMAN FUNCTION

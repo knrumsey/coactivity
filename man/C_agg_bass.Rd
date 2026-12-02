@@ -21,7 +21,7 @@ C_agg_bass(
 
 \item{prior}{a list, like one returned by the \code{build_prior()} function. See the documentation for details.}
 
-\item{prior_func}{prior for the functional variable. Either a function over 0 to 1 (assumed to integrate to 1) or a vector with the same length as \code{func.use}.}
+\item{prior_func}{A continuous time density function, combined with trapezoidal interval weights, or a vector of discrete masses matching \code{func.use}. Weights are normalized to sum to one. The default is uniform over the supplied time grid.}
 
 \item{mcmc.use}{a vector of indices telling which mcmc draws to use}
 
@@ -31,7 +31,7 @@ C_agg_bass(
 
 \item{func.true}{An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).}
 
-\item{pca_method}{takes value 1 or 2 to indicate which method should be used for estimating C. Ignored unless \code{class(mod) == "bassBasis"}.}
+\item{pca_method}{The supported method is 2 (the default): convert the PCA expansion to a scalar BASS model at each time.}
 
 \item{verbose}{logical; should progress be displayed?}
 }

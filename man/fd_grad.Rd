@@ -2,7 +2,7 @@
 % Please edit documentation in R/fd_grad.R
 \name{fd_grad}
 \alias{fd_grad}
-\title{Forward auto-differentiation function}
+\title{Complex-step numerical differentiation}
 \usage{
 fd_grad(f, x, h = 1e-12, ...)
 }
@@ -19,5 +19,7 @@ fd_grad(f, x, h = 1e-12, ...)
 The approximate gradient of f at x
 }
 \description{
-Function for approximating the gradient of a function
+Approximates derivatives through the imaginary part of a complex perturbation.
+The function must accept complex inputs and be analytic near the evaluation
+point; operations such as abs() and real-only branching do not satisfy this requirement.
 }

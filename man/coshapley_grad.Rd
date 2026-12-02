@@ -21,7 +21,7 @@ coshapley_grad(
 
 \item{mcmc.use}{Vector of MCMC draws to use (for BASS models).}
 
-\item{use_Vfg}{Logical (default TRUE). Should the symmetrized matrix Vfg = (Cfg + Cgf)/2 be used?}
+\item{use_Vfg}{Logical (default FALSE). Should the symmetrized matrix Vfg = (Cfg + Cgf)/2 be used?}
 
 \item{norm}{Logical. Should values be normalized to unit length?}
 
@@ -36,5 +36,5 @@ A vector or matrix of co-Shapley scores.
 This function computes co-Shapley values from the cross-partial covariance matrix Cfg.
 }
 \details{
-The analogous quantity for Cfg rather than Cf.
+Each score is the signed diagonal entry plus one quarter of the sum of absolute off-diagonal entries in its row and column. For a self-comparison this reduces to \code{shapley_grad}. With \code{use_Vfg=TRUE}, symmetrization is applied before taking absolute values.
 }

@@ -1,6 +1,8 @@
-#' Forward auto-differentiation function
+#' Complex-step numerical differentiation
 #'
-#' Function for approximating the gradient of a function
+#' Approximates derivatives through the imaginary part of a complex perturbation.
+#' The function must accept complex inputs and be analytic near the evaluation
+#' point; operations such as abs() and real-only branching do not satisfy this requirement.
 #'
 #' @param f the function to find the gradient of
 #' @param x the input values
