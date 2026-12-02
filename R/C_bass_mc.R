@@ -139,6 +139,7 @@ C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_sc
     }
   }
   if(is.list(prior)){
+    prior <- lapply(prior, normalize_prior_component)
     #HANDLE PRIORS
     for(i in 1:(mod$pdes)){
       # 1. Scale prior truncation bounds to BASS scale
@@ -171,20 +172,20 @@ C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_sc
         }
       }
       if(distribution == "uniform"){
-        prior[[i]]$weights = 1
+        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
         #Check for extrapolation
         if(((prior[[i]]$trunc[1] < 0 - 0.1) | (prior[[i]]$trunc[2] > 1 + 0.1))){
           warning('You are asking the emulator to extrapolate. This is not reccomended.')
         }
       }
       if(distribution == "beta"){
-        prior[[i]]$weights = 1
+        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
         if(abs(min(mod$xx.des[,i]) - 0) > 0.01 | abs(max(mod$xx.des[,i]) - 1) > 0.01){
           warning("For dist=\"beta\", data should be scaled to (0, 1) range BEFORE fitting bass model")
         }
       }
       if(distribution == "gamma"){
-        prior[[i]]$weights = 1
+        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
         if(abs(min(mod$xx.des[,i]) - 0) > 0.01){
           warning("For dist=\"gamma\", data should be shifted to have a minimum of 0 BEFORE fitting bass model")
         }
@@ -497,6 +498,7 @@ Cfg_bass_univariate_mc <- function(mod1, mod2, prior = NULL, mcmc.use=NULL, use_
     }
   }
   if(is.list(prior)){
+    prior <- lapply(prior, normalize_prior_component)
     #HANDLE PRIORS
     for(i in 1:(mod$pdes)){
       # 1. Scale prior truncation bounds to BASS scale
@@ -529,20 +531,20 @@ Cfg_bass_univariate_mc <- function(mod1, mod2, prior = NULL, mcmc.use=NULL, use_
         }
       }
       if(distribution == "uniform"){
-        prior[[i]]$weights = 1
+        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
         #Check for extrapolation
         if(((prior[[i]]$trunc[1] < 0 - 0.1) | (prior[[i]]$trunc[2] > 1 + 0.1))){
           warning('You are asking the emulator to extrapolate. This is not reccomended.')
         }
       }
       if(distribution == "beta"){
-        prior[[i]]$weights = 1
+        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
         if(abs(min(mod$xx.des[,i]) - 0) > 0.01 | abs(max(mod$xx.des[,i]) - 1) > 0.01){
           warning("For dist=\"beta\", data should be scaled to (0, 1) range BEFORE fitting bass model")
         }
       }
       if(distribution == "gamma"){
-        prior[[i]]$weights = 1
+        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
         if(abs(min(mod$xx.des[,i]) - 0) > 0.01){
           warning("For dist=\"gamma\", data should be shifted to have a minimum of 0 BEFORE fitting bass model")
         }
