@@ -6,7 +6,7 @@
 #' @param mod2 a fitted BASS model for the second function.
 #' @param prior a list, like one returned by the \code{build_prior()} function. See the documentation for details.
 #' @param mcmc.use a two-column matrix of MCMC indices corresponding to mod1 and mod2 respectively.
-#' @param use_native_scale logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
+#' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
 #' @param pca_method takes value 1 or 2 to indicate which method should be used for estimating C. See details.
 #' @param verbose logical; should progress be displayed?
@@ -336,7 +336,7 @@ Cfg_bass_univariate <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_nativ
 
   # Make constantine matrix
   Cfg_post <- list()
-  A_tform <- diag(1/apply(mod$range.des, 2, diff))
+  input_widths <- apply(mod$range.des, 2, diff)
   Xt <- mod$xx.des
   for(r in 1:nrow(mcmc.use)){
     #Compute only the stuff we will need for every iteration
@@ -550,9 +550,9 @@ Cfg_bass_univariate <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_nativ
           Cfg[i,j] <- cij_curr
         }
       }
-      if(use_native_scale == FALSE){
+      if(use_native_scale){
         # Transform back to native space
-        Cfg <- t(A_tform)%*%Cfg%*%A_tform
+        Cfg <- Cfg / tcrossprod(input_widths)
       }
     } #End non-trivial Cfg calculation
     if(verbose & nrow(mcmc.use) > 5 & r %in% round(seq(0, nrow(mcmc.use), length.out=5))[-1]){

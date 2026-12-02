@@ -1,4 +1,5 @@
 test_that("simple polynomial example with Gaussian measure", {
+  set.seed(102)
   cat('simple polynomial example test with Gaussian measure')
 
   f <- function(x){

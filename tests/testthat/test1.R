@@ -1,4 +1,5 @@
 test_that("simple polynomial example BASS-based AS matches truth", {
+  set.seed(101)
   cat('simple polynomial example test')
 
   f <- function(x){

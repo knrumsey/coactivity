@@ -15,7 +15,7 @@ gradient_bass(
 \arguments{
 \item{object}{A fitted model, output from the bass function}
 
-\item{newdata}{A matrix of input locations at which to evaluate the gradient. The columns should correspond to the same variables used in the \code{bass} function.}
+\item{newdata}{A matrix of input locations in the original (native) input coordinates at which to evaluate the gradient. The columns should correspond to the same variables used in the \code{bass} function.}
 
 \item{mcmc.use}{A vector indexing which MCMC iterations to be used.}
 
@@ -24,7 +24,7 @@ gradient_bass(
 \item{verbose}{logical; should progress be displayed}
 }
 \value{
-An array of gradient evaluations. First dimension indexes MCMC iteration, second dimension indexes input location, third dimension indexes the input variable.
+An array of gradient evaluations. First dimension indexes MCMC iteration, second dimension indexes input location, third dimension indexes the input variable. Derivatives are with respect to the native input coordinates.
 }
 \description{
 This function behaves similarly to the predict.bass method, except that it returns

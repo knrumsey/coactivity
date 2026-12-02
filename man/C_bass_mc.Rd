@@ -21,11 +21,13 @@ C_bass_mc(
 
 \item{n_mc}{number of Monte Carlo samples}
 
-\item{prior}{A function providing samples of x. Or, alternatively, a list, like one returned by the \code{build_prior()} function. See the documentation for details.}
+\item{prior}{A function returning one input vector in native coordinates, or a list
+from \code{build_prior()} with parameters in native coordinates. The default
+is independent uniform inputs over the model's training ranges.}
 
 \item{mcmc.use}{a vector of indices telling which mcmc draws to use}
 
-\item{use_native_scale}{logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..}
+\item{use_native_scale}{logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..}
 
 \item{func.use}{a vector indicating which values of the functional variable to compute C for, if applicable}
 
@@ -42,11 +44,11 @@ A list representing the posterior distribution of the Constantine matrix.
 Monte Carlo Estimator of the C matrix using a BASS model
 }
 \details{
-The C matrices are computed using inputs which are scaled to (0, 1). The \code{use_native_scale} flag indicates whether the C matrix should be transformed to the native space before returning.
+Inputs are sampled in native coordinates. With \code{use_native_scale=TRUE}, the matrix uses derivatives with respect to those coordinates. The default \code{FALSE} returns derivatives with respect to inputs normalized to [0, 1] over each model's training ranges.
 
 The \code{func.use} argument is used only if \code{mod} is fit to functional response data (using \code{bass()} with \code{xx.func} specified or by using \code{bassPCA}). In the latter case, the functional input is assumed to be between 0 and 1.
 
-The \code{pca_method} argument is used only when \code{mod} has class bassBasis. When set to 1 (the default), the decomposition theorem is used to estimate C. Otherwise, the model list is converted to a single model using \code{basslc2bass} and C is found directly. Method 1 is typically faster (especially for multiple func.use), but method 2 gives more flexibility in the choice of prior.
+For bassBasis models, the supported default \code{pca_method=2} converts the model to a scalar BASS model at each requested functional value before estimating C. Method 1 is not currently supported.
 }
 \examples{
 # FRIEDMAN FUNCTION

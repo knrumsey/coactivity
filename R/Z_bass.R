@@ -5,7 +5,7 @@
 #' @param mod a fitted BASS model. The output of the bass() or bassPCA() functions.
 #' @param prior a list, like one returned by the \code{build_prior()} function. See the documentation for details.
 #' @param mcmc.use a vector of indices telling which mcmc draws to use
-#' @param use_native_scale logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
+#' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
 #' @param verbose Doesn't do anything currently.
 #' @return A list representing the posterior distribution of the Constantine matrix.
@@ -235,7 +235,7 @@ Z_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale
       }
       Zf[i] <- sum(zi_curr)
     }
-    if(use_native_scale == FALSE){
+    if(use_native_scale){
       # Transform back to native space
       Zf <- A_tform * Zf
     }

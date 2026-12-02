@@ -6,7 +6,7 @@
 #' @param prior a list, like one returned by the \code{build_prior()} function. See the documentation for details.
 #' @param prior_func prior for the functional variable. Either a function over 0 to 1 (assumed to integrate to 1) or a vector with the same length as \code{func.use}.
 #' @param mcmc.use a vector of indices telling which mcmc draws to use
-#' @param use_native_scale logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
+#' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
 #' @param func.true An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).
 #' @param pca_method takes value 1 or 2 to indicate which method should be used for estimating C. Ignored unless \code{class(mod) == "bassBasis"}.

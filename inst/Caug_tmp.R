@@ -12,8 +12,8 @@ gg <- function(pars) g(pars[1:2], pars[3])
 M <- 1e6
 Cg <- Cf <- Cfg <-  matrix(0, nrow=3, ncol=3)
 for(m in 1:M){
-  grad_f <- concordance::fd_grad(ff, runif(3))
-  grad_g <- concordance::fd_grad(gg, runif(3))
+  grad_f <- coactivity::fd_grad(ff, runif(3))
+  grad_g <- coactivity::fd_grad(gg, runif(3))
 
   Cf <- Cf + tcrossprod(grad_f) / M
   Cg <- Cg + tcrossprod(grad_g) / M

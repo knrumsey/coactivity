@@ -3,7 +3,7 @@ coactivity: Active and Co-active Subspaces in R
 
 [![License: GPL
 v3](https://img.shields.io/badge/License-BSD_3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![](https://img.shields.io/badge/devel%20version-0.1.0-purple.svg)](https://github.com/knrumsey/concordance)
+[![](https://img.shields.io/badge/devel%20version-0.1.0-purple.svg)](https://github.com/knrumsey/coactivity)
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
@@ -23,13 +23,12 @@ Studio.</span>
 `coactivity` is an R package for performing concordance analyses and for
 the [discovery of active subspaces in
 high-dimensions](https://arxiv.org/pdf/2307.11241.pdf) (described in K.
-Rumsey, Francom, and Vander Wiel (2024)). The “workhorse” of the package
-is the `C_bass()` function, which estimates *Constantine’s* $C$ matrix
-(see Constantine (2015)) for a given computer model and behaves
-similarly to the `activegp::C_gp()` function (described in Wycoff,
-Binois, and Wild (2021)). The `C_bass()` function, which relies on a
-Bayesian MARS emulator (as described in Francom and Sansó (2020) and
-implemented in the [BASS
+Rumsey et al. (2024)). The “workhorse” of the package is the `C_bass()`
+function, which estimates *Constantine’s* $C$ matrix (see Constantine
+(2015)) for a given computer model and behaves similarly to the
+`activegp::C_gp()` function (described in Wycoff et al. (2021)). The
+`C_bass()` function, which relies on a Bayesian MARS emulator (as
+described in Francom and Sansó (2020) and implemented in the [BASS
 package](https://CRAN.R-project.org/package=BASS)) is likely to be more
 efficient and accurate when the dimension of the input space is large
 and admits a large class of *measures* for the inputs.
@@ -49,7 +48,7 @@ This R package is based on the method described
 and
 [here](https://www.tandfonline.com/doi/pdf/10.1080/00401706.2024.2407314).
 A vignette for this package is also available and can be viewed by
-typing `browseVignettes("concordance")` in R (after installation).
+typing `browseVignettes("coactivity")` in R (after installation).
 
 ### Example Usage
 
@@ -117,8 +116,7 @@ perform publicly and display publicly, and to permit others to do so.*
 
 ## References
 
-<div id="refs" class="references csl-bib-body hanging-indent"
-entry-spacing="0">
+<div id="refs" class="references csl-bib-body hanging-indent">
 
 <div id="ref-constantine2015active" class="csl-entry">
 
@@ -139,7 +137,7 @@ Surfaces.” *Journal of Statistical Software* 94 (LA-UR-20-23587).
 
 Rumsey, Kellin N, Zachary K Hardy, Cory Ahrens, and Scott Vander Wiel.
 2024. “Co-Active Subspace Methods for the Joint Analysis of Adjacent
-Computer Models.” *Technometrics*, no. just-accepted: 1–24.
+Computer Models.” *Technometrics*, nos. just-accepted: 1–24.
 
 </div>
 

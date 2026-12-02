@@ -3,20 +3,22 @@
 #' Monte Carlo Estimator of the C matrix using a BASS model
 #'
 #' @param mod a fitted BASS model. The output of the bass() or bassPCA() functions.
-#' @param prior A function providing samples of x. Or, alternatively, a list, like one returned by the \code{build_prior()} function. See the documentation for details.
+#' @param prior A function returning one input vector in native coordinates, or a list
+#'   from \code{build_prior()} with parameters in native coordinates. The default
+#'   is independent uniform inputs over the model's training ranges.
 #' @param n_mc number of Monte Carlo samples
 #' @param mcmc.use a vector of indices telling which mcmc draws to use
-#' @param use_native_scale logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
+#' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
 #' @param func.true An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).
 #' @param pca_method takes value 1 or 2 to indicate which method should be used for estimating C. See details.
 #' @param verbose logical; should progress be displayed?
 #' @return A list representing the posterior distribution of the Constantine matrix.
-#' @details The C matrices are computed using inputs which are scaled to (0, 1). The \code{use_native_scale} flag indicates whether the C matrix should be transformed to the native space before returning.
+#' @details Inputs are sampled in native coordinates. With \code{use_native_scale=TRUE}, the matrix uses derivatives with respect to those coordinates. The default \code{FALSE} returns derivatives with respect to inputs normalized to [0, 1] over each model's training ranges.
 #'
 #' The \code{func.use} argument is used only if \code{mod} is fit to functional response data (using \code{bass()} with \code{xx.func} specified or by using \code{bassPCA}). In the latter case, the functional input is assumed to be between 0 and 1.
 #'
-#' The \code{pca_method} argument is used only when \code{mod} has class bassBasis. When set to 1 (the default), the decomposition theorem is used to estimate C. Otherwise, the model list is converted to a single model using \code{basslc2bass} and C is found directly. Method 1 is typically faster (especially for multiple func.use), but method 2 gives more flexibility in the choice of prior.
+#' For bassBasis models, the supported default \code{pca_method=2} converts the model to a scalar BASS model at each requested functional value before estimating C. Method 1 is not currently supported.
 #' @examples
 #' # FRIEDMAN FUNCTION
 #' # First input is treated as functional
@@ -44,11 +46,13 @@
 #'
 #' @export
 C_bass_mc <- function(mod, n_mc = 1e4, prior=NULL, mcmc.use=NULL, use_native_scale=FALSE, func.use=NULL, func.true=NULL, pca_method=2, verbose=FALSE){
-  if(class(mod) == "list"){
+  if(inherits(mod, "list")){
     nmods <- length(mod)
     res <- list()
     for(i in seq_len(nmods)){
-      res[[i]] <- C_bass_mc(mod[[i]], prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose, n_mc = 1e4)
+      res[[i]] <- C_bass_mc(mod[[i]], n_mc=n_mc, prior=prior, mcmc.use=mcmc.use,
+                              use_native_scale=use_native_scale, func.use=func.use[i],
+                              func.true=func.true, pca_method=pca_method, verbose=verbose)
     }
     return(res)
   }
@@ -62,21 +66,22 @@ C_bass_mc <- function(mod, n_mc = 1e4, prior=NULL, mcmc.use=NULL, use_native_sca
       if(length(func.use) > 1){
         res <- list()
         for(i in seq_along(func.use)){
-          res[[i]] <- C_bass_univariate_mc(mod_t[[i]], prior, mcmc.use, use_native_scale, verbose, n_mc = 1e4)
+          res[[i]] <- C_bass_univariate_mc(mod_t[[i]], prior, mcmc.use, use_native_scale, verbose, n_mc = n_mc)
         }
       }else{
-        res <- C_bass_univariate_mc(mod_t, prior, mcmc.use, use_native_scale, verbose, n_mc = 1e4)
+        res <- C_bass_univariate_mc(mod_t, prior, mcmc.use, use_native_scale, verbose, n_mc = n_mc)
       }
       return(res)
     }else{
-      res <- C_bass_univariate_mc(mod, prior, mcmc.use, use_native_scale, verbose, n_mc = 1e4)
+      res <- C_bass_univariate_mc(mod, prior, mcmc.use, use_native_scale, verbose, n_mc = n_mc)
       return(res)
     }
   }else if("bassBasis" %in% class(mod)){
+    if (is.null(func.use)) func.use <- if (is.null(func.true)) seq(0, 1, length.out=nrow(mod$dat$basis)) else func.true
     if(pca_method == 1){
-      C_bass_pca_v1_mc(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = 1e4)
+      C_bass_pca_v1_mc(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = n_mc)
     }else{
-      C_bass_pca_v2_mc(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = 1e4)
+      C_bass_pca_v2_mc(mod, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc = n_mc)
     }
 
   }else{
@@ -101,8 +106,8 @@ C_bass_pca_v2_mc <- function(mod, prior, mcmc.use, func.use, func.true, use_nati
   cnt <- 1
   for(t_val in func.use){
     # Convert linear combination to bass
-    mod_curr <- mod_u_list[[cnt]]
-    res[[cnt]] <- C_bass_univariate_mc(mod_curr, prior, mcmc.use, use_native_scale, verbose, n_mc = 1e4)
+    mod_curr <- if (length(func.use) == 1L) mod_u_list else mod_u_list[[cnt]]
+    res[[cnt]] <- C_bass_univariate_mc(mod_curr, prior, mcmc.use, use_native_scale, verbose, n_mc = n_mc)
     cnt <- cnt + 1
   }
 
@@ -113,110 +118,47 @@ C_bass_pca_v2_mc <- function(mod, prior, mcmc.use, func.use, func.true, use_nati
   }
 }
 
-C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale=FALSE, verbose=TRUE, n_mc = 1e4){
-  if(!is.null(mod$pfunc)){
-    if(mod$pfunc > 0 && !isTRUE(mod$wasfunc)){
-      warning("A functional variable was detected. Model will be converted. Use function bassfunc2bass to surpress this warning.")
-      mod <- bassfunc2bass(mod)
+# Both listed priors and sampler functions describe native-coordinate inputs.
+mc_input_samples <- function(mod, prior, n_mc) {
+  if (!is.numeric(n_mc) || length(n_mc) != 1L || !is.finite(n_mc) ||
+      n_mc < 1 || n_mc != floor(n_mc)) stop("n_mc must be a positive integer")
+  p <- mod$pdes
+  if (is.null(prior)) prior <- rep(list(list(dist = "uniform")), p)
+  if (is.list(prior)) {
+    if (length(prior) != p) stop("prior must contain one marginal per input")
+    for (i in seq_len(p)) {
+      if (is.null(prior[[i]]$trunc)) prior[[i]]$trunc <- mod$range.des[, i]
     }
-  }
-  if(is.null(mcmc.use)){
-    mcmc.use <- length(mod$nbasis)
-  }
-  gbass_flag <- "gbass" %in% class(mod)
-  bassfunc_flag <- isTRUE(mod$wasfunc)
-  if(gbass_flag || bassfunc_flag){
-    mod$knotInd.des <- mod$knots.des
-  }else{
-    Xt <- mod$xx.des
-  }
-
-  # Parse the prior information
-  if(is.null(prior)){
-    prior <- list()
-    for(ii in 1:(mod$pdes)){
-      prior[[ii]] <- list(dist="uniform")
-    }
-  }
-  if(is.list(prior)){
-    prior <- lapply(prior, normalize_prior_component)
-    #HANDLE PRIORS
-    for(i in 1:(mod$pdes)){
-      # 1. Scale prior truncation bounds to BASS scale
-      if(is.null(prior[[i]]$trunc)){
-        prior[[i]]$trunc <- mod$range.des[,i]
-      }
-      prior[[i]]$trunc <- scale_range(prior[[i]]$trunc, mod$range.des[,i])
-
-      # 2. Handle each distribution type separately
-      distribution = prior[[i]]$dist
-      if(distribution == "normal"){
-        if(is.null(prior[[i]]$weights)){
-          num_mix <- length(prior[[i]]$mean)
-          prior[[i]]$weights <- rep(1/num_mix, num_mix)
-        }
-        prior[[i]]$mean <- scale_range(prior[[i]]$mean, mod$range.des[,i])
-        prior[[i]]$sd <- prior[[i]]$sd/(mod$range.des[2,i] - mod$range.des[1,i])
-        #Check for extrapolation
-        qq <- qnorm(c(0.001, 0.999), prior[[i]]$mean, prior[[i]]$sd)
-        if((qq[1] < 0 - 0.1) | (qq[2] > 1 + 0.1)){
-          warning('You are asking the emulator to extrapolate. This is not reccomended.')
-        }
-      }
-      if(distribution == "uniform"){
-        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
-        #Check for extrapolation
-        if(((prior[[i]]$trunc[1] < 0 - 0.1) | (prior[[i]]$trunc[2] > 1 + 0.1))){
-          warning('You are asking the emulator to extrapolate. This is not reccomended.')
-        }
-      }
-      if(distribution == "beta"){
-        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
-        if(abs(min(mod$xx.des[,i]) - 0) > 0.01 | abs(max(mod$xx.des[,i]) - 1) > 0.01){
-          warning("For dist=\"beta\", data should be scaled to (0, 1) range BEFORE fitting bass model")
-        }
-      }
-      if(distribution == "gamma"){
-        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
-        if(abs(min(mod$xx.des[,i]) - 0) > 0.01){
-          warning("For dist=\"gamma\", data should be shifted to have a minimum of 0 BEFORE fitting bass model")
-        }
-        prior[[i]]$rate <- prior[[i]]$rate * diff(mod$range.des[,i])
-      }
-      prior[[i]] <- prepare_truncated_prior(prior[[i]])
-    }
-
-    #browser()
-    # Make prior into a function
     rprior <- get_prior_generator(prior)
-  }else{
+  } else if (is.function(prior)) {
     rprior <- prior
+  } else {
+    stop("prior must be a list or a sampling function")
   }
+  # vapply enforces a numeric vector of length p; check finiteness once per batch.
+  draws <- vapply(seq_len(n_mc), function(i) rprior(), numeric(p))
+  if (any(!is.finite(draws))) stop("The prior sampler must return finite input values")
+  matrix(draws, nrow = n_mc, ncol = p, byrow = TRUE)
+}
 
-  # Start monte carlo loop
-  X_mc <- t(sapply(1:n_mc, function(xx) rprior()))
+C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale=FALSE, verbose=TRUE, n_mc = 1e4){
+  if(!is.null(mod$pfunc) && mod$pfunc > 0 && !isTRUE(mod$wasfunc)){
+    warning("A functional variable was detected. Model will be converted. Use function bassfunc2bass to suppress this warning.")
+    mod <- bassfunc2bass(mod)
+  }
+  if(is.null(mcmc.use)) mcmc.use <- length(mod$nbasis)
+  X_mc <- mc_input_samples(mod, prior, n_mc)
   grads <- gradient_bass(mod, X_mc, mcmc.use=mcmc.use)
-
-
-  n_mcmc <- dim(grads)[1]
-  p <- dim(grads)[3]
-  C_out <- list()
-  A_tform <- diag(1/apply(mod$range.des, 2, diff))
-  for(i in seq_along(mcmc.use)){
-    C_tmp <- matrix(0, nrow=p, ncol=p)
-    for(j in seq_len(n_mc)){
-      C_tmp <- C_tmp + tcrossprod(grads[i,j,]) / n_mc
-    }
-    if(use_native_scale){
-      # Transform back to native space
-      C_tmp <- t(A_tform)%*%C_tmp%*%A_tform
-    }
-    C_out[[i]] <- C_tmp
-  }
-  if(n_mcmc == 1){
-    return(C_out[[1]])
-  }
-  return(C_out)
+  p <- mod$pdes
+  widths <- apply(mod$range.des, 2, diff)
+  C_out <- lapply(seq_len(dim(grads)[1]), function(i) {
+    G <- matrix(grads[i, , , drop=FALSE], nrow=n_mc, ncol=p)
+    C <- crossprod(G) / n_mc
+    # gradient_bass already returns native derivatives; dz derivatives gain widths.
+    if (!use_native_scale) C <- C * tcrossprod(widths)
+    C
+  })
+  if (length(C_out) == 1L) C_out[[1L]] else C_out
 }
 
 #' Estimate the Constantine Matrix with BASS using Monte Carlo
@@ -225,18 +167,23 @@ C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_sc
 #'
 #' @param mod1 a fitted BASS model for the first function.
 #' @param mod2 a fitted BASS model for the second function.
-#' @param prior a list, like one returned by the \code{build_prior()} function. See the documentation for details.
+#' @param prior A function returning one input vector in native coordinates, or a list
+#'   from \code{build_prior()} with parameters in native coordinates. The default
+#'   is independent uniform inputs over mod1's training ranges. Both gradients
+#'   are evaluated at the same sampled inputs.
+#' @param n_mc number of Monte Carlo samples
 #' @param mcmc.use a two-column matrix of MCMC indices corresponding to mod1 and mod2 respectively.
-#' @param use_native_scale logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
+#' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
+#' @param func.true An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).
 #' @param pca_method takes value 1 or 2 to indicate which method should be used for estimating C. See details.
 #' @param verbose logical; should progress be displayed?
 #' @return A list representing the posterior distribution of the Constantine matrix.
-#' @details The C matrices are computed using inputs which are scaled to (0, 1). The \code{use_native_scale} flag indicates whether the C matrix should be transformed to the native space before returning.
+#' @details Inputs are sampled in native coordinates. With \code{use_native_scale=TRUE}, the matrix uses derivatives with respect to those coordinates. The default \code{FALSE} returns derivatives with respect to inputs normalized to [0, 1] over each model's training ranges.
 #'
 #' The \code{func.use} argument is used only if \code{mod} is fit to functional response data (using \code{bass()} with \code{xx.func} specified or by using \code{bassPCA}). In the latter case, the functional input is assumed to be between 0 and 1.
 #'
-#' The \code{pca_method} argument is used only when \code{mod} has class bassBasis. When set to 1 (the default), the decomposition theorem is used to estimate C. Otherwise, the model list is converted to a single model using \code{lcbass2bass} and C is found directly. Method 1 is typically faster (especially for multiple func.use), but method 2 gives more flexibility in the choice of prior.
+#' For bassBasis models, the supported default \code{pca_method=2} converts the model to a scalar BASS model at each requested functional value before estimating C. Method 1 is not currently supported.
 #' @examples
 #' # FRIEDMAN FUNCTION AND SECONDARY FUNCTION
 #' # First input is treated as functional
@@ -269,29 +216,35 @@ C_bass_univariate_mc <- function(mod, prior = NULL, mcmc.use=NULL, use_native_sc
 #' mod1_g <- bass(XX, y1_g)
 #' C1_fg <- Cfg_bass_mc(mod1_f, mod1_g)
 #' @export
-Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=FALSE, func.use=NULL, func.true=NULL, pca_method=2, verbose=FALSE){
+Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=FALSE, func.use=NULL, func.true=NULL, pca_method=2, verbose=FALSE, n_mc=1e4){
   # HANDLE CASE WHERE mod1 or mod2 IS A LIST
-  if(class(mod1) == "list" && class(mod2) == "list"){
+  if(inherits(mod1, "list") && inherits(mod2, "list")){
     nmods <- length(mod1)
     res <- list()
     for(i in seq_len(nmods)){
-      res[[i]] <- Cfg_bass_mc(mod1[[i]], mod2[[i]], prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose)
+      res[[i]] <- Cfg_bass_mc(mod1[[i]], mod2[[i]], prior=prior, mcmc.use=mcmc.use,
+                                  use_native_scale=use_native_scale, func.use=func.use[i],
+                                  func.true=func.true, pca_method=pca_method, verbose=verbose, n_mc=n_mc)
     }
     return(res)
   }else{
-    if(class(mod1) == "list"){
+    if(inherits(mod1, "list")){
       nmods <- length(mod1)
       res <- list()
       for(i in seq_len(nmods)){
-        res[[i]] <- Cfg_bass_mc(mod1[[i]], mod2, prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose)
+        res[[i]] <- Cfg_bass_mc(mod1[[i]], mod2, prior=prior, mcmc.use=mcmc.use,
+                                  use_native_scale=use_native_scale, func.use=func.use[i],
+                                  func.true=func.true, pca_method=pca_method, verbose=verbose, n_mc=n_mc)
       }
       return(res)
     }
-    if(class(mod1) == "list"){
+    if(inherits(mod2, "list")){
       nmods <- length(mod2)
       res <- list()
       for(i in seq_len(nmods)){
-        res[[i]] <- Cfg_bass_mc(mod1, mod2[[i]], prior, mcmc.use, use_native_scale, func.use[i], pca_method, verbose)
+        res[[i]] <- Cfg_bass_mc(mod1, mod2[[i]], prior=prior, mcmc.use=mcmc.use,
+                                  use_native_scale=use_native_scale, func.use=func.use[i],
+                                  func.true=func.true, pca_method=pca_method, verbose=verbose, n_mc=n_mc)
       }
       return(res)
     }
@@ -306,7 +259,7 @@ Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=
 
   # Case 1: Both models are scalar BASS (pfunc = 0)
   if ("bass" %in% class(mod1) && "bass" %in% class(mod2) && !mod1$func && !mod2$func) {
-    return(Cfg_bass_univariate_mc(mod1, mod2, prior, mcmc.use, use_native_scale, verbose))
+    return(Cfg_bass_univariate_mc(mod1, mod2, prior, mcmc.use, use_native_scale, verbose, n_mc=n_mc))
   }
 
   # Case 2: Both models are functional BASS (pfunc > 0)
@@ -318,7 +271,7 @@ Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=
     for (t_val in func.use) {
       mod1_t <- bassfunc2bass_fixed_t(mod1, t_val, verbose)
       mod2_t <- bassfunc2bass_fixed_t(mod2, t_val, verbose)
-      res[[cnt]] <- Cfg_bass_univariate_mc(mod1_t, mod2_t, prior, mcmc.use, use_native_scale, verbose)
+      res[[cnt]] <- Cfg_bass_univariate_mc(mod1_t, mod2_t, prior, mcmc.use, use_native_scale, verbose, n_mc=n_mc)
       cnt <- cnt + 1
     }
     if(nfunc == 1) res <- res[[1]]
@@ -346,9 +299,9 @@ Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=
       }
       func_mod_t <- bassfunc2bass_fixed_t(func_mod, t_val, verbose)
       if(swap_ord){
-        res[[cnt]] <- Cfg_bass_univariate_mc(scal_mod, func_mod_t, prior, mcmc.use, use_native_scale, verbose)
+        res[[cnt]] <- Cfg_bass_univariate_mc(scal_mod, func_mod_t, prior, mcmc.use, use_native_scale, verbose, n_mc=n_mc)
       }else{
-        res[[cnt]] <- Cfg_bass_univariate_mc(func_mod_t, scal_mod, prior, mcmc.use, use_native_scale, verbose)
+        res[[cnt]] <- Cfg_bass_univariate_mc(func_mod_t, scal_mod, prior, mcmc.use, use_native_scale, verbose, n_mc=n_mc)
       }
       cnt <- cnt + 1
     }
@@ -358,21 +311,24 @@ Cfg_bass_mc <- function(mod1, mod2, prior=NULL, mcmc.use=NULL, use_native_scale=
 
   # Case 4: At least one of the models is BASS PCA
   if ("bassBasis" %in% class(mod1) || "bassBasis" %in% class(mod2)) {
-    if (is.null(func.use)) func.use <- mod1$xx.func
+    if (is.null(func.use)) {
+      pca_mod <- if (inherits(mod1, "bassBasis")) mod1 else mod2
+      func.use <- if (is.null(func.true)) seq(0, 1, length.out=nrow(pca_mod$dat$basis)) else func.true
+    }
     if(pca_method == 1){
-      return(Cfg_bass_pca_v1_mc(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose))
+      return(Cfg_bass_pca_v1_mc(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=n_mc))
     }else{
-      return(Cfg_bass_pca_v2_mc(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose))
+      return(Cfg_bass_pca_v2_mc(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=n_mc))
     }
   }
 }
 
-Cfg_bass_pca_v1_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose){
+Cfg_bass_pca_v1_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=1e4){
   warning("Not currently supported. Please use pca_version = 2.")
   return(TRUE)
 }
 
-Cfg_bass_pca_v2_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose){
+Cfg_bass_pca_v2_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true, use_native_scale, verbose, n_mc=1e4){
   nfunc <- length(func.use)
   if("bassBasis" %in% class(mod1)){
     type1 <- "pca"
@@ -434,7 +390,7 @@ Cfg_bass_pca_v2_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true,
       }
     }
 
-    res[[cnt]] <- Cfg_bass_univariate_mc(curr1, curr2, prior, mcmc.use, use_native_scale, verbose)
+    res[[cnt]] <- Cfg_bass_univariate_mc(curr1, curr2, prior, mcmc.use, use_native_scale, verbose, n_mc=n_mc)
     cnt <- cnt + 1
   }
 
@@ -446,129 +402,26 @@ Cfg_bass_pca_v2_mc <- function(mod1, mod2, prior, mcmc.use, func.use, func.true,
 }
 
 Cfg_bass_univariate_mc <- function(mod1, mod2, prior = NULL, mcmc.use=NULL, use_native_scale=FALSE, verbose=TRUE, n_mc = 1e4){
-  mod <- mod1
-  if(!is.null(mod$pfunc)){
-    if(mod$pfunc > 0 && !mod$wasfunc){
-      warning("A functional variable was detected. Models will be converted. Use function bassfunc2bass to surpress this warning.")
-      mod <- bassfunc2bass(mod)
-      mod2 <- bassfunc2bass(mod2)
-    }
-  }
-
-  # Check that the covariate matrix is the same
-  if(max(abs(mod1$xx.des - mod2$xx.des)) > 1e-9){
-    warning("Covariates are different (or are ordered differently) for mod1 and mod2. Results may be unreliable.")
-  }
-  if(is.null(mcmc.use)){
-    mcmc.use <- min(length(mod$s2), length(mod2$s2))
-  }
+  if(!is.null(mod1$pfunc) && mod1$pfunc > 0 && !isTRUE(mod1$wasfunc)) mod1 <- bassfunc2bass(mod1)
+  if(!is.null(mod2$pfunc) && mod2$pfunc > 0 && !isTRUE(mod2$wasfunc)) mod2 <- bassfunc2bass(mod2)
+  if (mod1$pdes != mod2$pdes) stop("Models must have the same number of input variables")
+  if (is.null(mcmc.use)) mcmc.use <- min(length(mod1$nbasis), length(mod2$nbasis))
   mcmc.use <- as.matrix(mcmc.use)
-  if(ncol(mcmc.use) == 1){
-    mcmc.use <- cbind(mcmc.use, mcmc.use)
-  }
-  if(ncol(mcmc.use) > 2){
-    warning("ncol(mcmc.use) should not exceed 2")
-  }
-  if(mod$pdes != mod2$pdes){
-    stop("Detected different number of variables in mod1 and mod2")
-  }
-  gbass_flag1 <- "gbass" %in% class(mod)
-  bassfunc_flag1 <- isTRUE(mod$wasfunc)
-  if(gbass_flag1 || bassfunc_flag1){
-    mod$knotInd.des <- mod$knots.des
-  }
-
-  gbass_flag2 <- "gbass" %in% class(mod2)
-  bassfunc_flag2 <- isTRUE(mod2$wasfunc)
-  if(gbass_flag2 || bassfunc_flag2){
-    mod2$knotInd.des <- mod2$knots.des
-  }
-  # Parse the prior information
-  if(is.null(prior)){
-    prior <- list()
-    for(i in 1:mod$pdes){
-      prior[[i]] <- list(dist="uniform")
-    }
-  }
-  if(is.list(prior)){
-    prior <- lapply(prior, normalize_prior_component)
-    #HANDLE PRIORS
-    for(i in 1:(mod$pdes)){
-      # 1. Scale prior truncation bounds to BASS scale
-      if(is.null(prior[[i]]$trunc)){
-        prior[[i]]$trunc <- mod$range.des[,i]
-      }
-      prior[[i]]$trunc <- scale_range(prior[[i]]$trunc, mod$range.des[,i])
-
-      # 2. Handle each distribution type separately
-      distribution = prior[[i]]$dist
-      if(distribution == "normal"){
-        if(is.null(prior[[i]]$weights)){
-          num_mix <- length(prior[[i]]$mean)
-          prior[[i]]$weights <- rep(1/num_mix, num_mix)
-        }
-        prior[[i]]$mean <- scale_range(prior[[i]]$mean, mod$range.des[,i])
-        prior[[i]]$sd <- prior[[i]]$sd/(mod$range.des[2,i] - mod$range.des[1,i])
-        #Check for extrapolation
-        qq <- qnorm(c(0.001, 0.999), prior[[i]]$mean, prior[[i]]$sd)
-        if((qq[1] < 0 - 0.1) | (qq[2] > 1 + 0.1)){
-          warning('You are asking the emulator to extrapolate. This is not reccomended.')
-        }
-      }
-      if(distribution == "uniform"){
-        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
-        #Check for extrapolation
-        if(((prior[[i]]$trunc[1] < 0 - 0.1) | (prior[[i]]$trunc[2] > 1 + 0.1))){
-          warning('You are asking the emulator to extrapolate. This is not reccomended.')
-        }
-      }
-      if(distribution == "beta"){
-        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
-        if(abs(min(mod$xx.des[,i]) - 0) > 0.01 | abs(max(mod$xx.des[,i]) - 1) > 0.01){
-          warning("For dist=\"beta\", data should be scaled to (0, 1) range BEFORE fitting bass model")
-        }
-      }
-      if(distribution == "gamma"){
-        if(is.null(prior[[i]]$weights)) prior[[i]]$weights <- 1
-        if(abs(min(mod$xx.des[,i]) - 0) > 0.01){
-          warning("For dist=\"gamma\", data should be shifted to have a minimum of 0 BEFORE fitting bass model")
-        }
-        prior[[i]]$rate <- prior[[i]]$rate * diff(mod$range.des[,i])
-      }
-      prior[[i]] <- prepare_truncated_prior(prior[[i]])
-    }
-
-    #browser()
-    # Make prior into a function
-    rprior <- get_prior_generator(prior)
-  }else{
-    rprior <- prior
-  }
-
-  # Start monte carlo loop
-  X_mc <- t(sapply(1:n_mc, function(xx) rprior()))
-  grads1 <- gradient_bass(mod, X_mc, mcmc.use=mcmc.use[,1])
+  if (ncol(mcmc.use) == 1L) mcmc.use <- cbind(mcmc.use, mcmc.use)
+  if (ncol(mcmc.use) != 2L) stop("mcmc.use must have one or two columns")
+  # The two gradients are evaluated at the SAME native-coordinate samples.
+  X_mc <- mc_input_samples(mod1, prior, n_mc)
+  grads1 <- gradient_bass(mod1, X_mc, mcmc.use=mcmc.use[,1])
   grads2 <- gradient_bass(mod2, X_mc, mcmc.use=mcmc.use[,2])
-
-  n_mcmc <- dim(grads1)[1]
-  p <- dim(grads1)[3]
-  C_out <- list()
-  A_tform <- diag(1/apply(mod$range.des, 2, diff))
-  for(i in seq_len(n_mcmc)){
-    C_tmp <- matrix(0, nrow=p, ncol=p)
-    for(j in seq_len(n_mc)){
-      C_tmp <- C_tmp + tcrossprod(grads1[i,j,], grads2[i,j,]) / n_mc
-    }
-
-    if(use_native_scale){
-      # Transform back to native space
-      C_tmp <- t(A_tform)%*%C_tmp%*%A_tform
-    }
-    C_out[[i]] <- C_tmp
-  }
-  if(n_mcmc == 1){
-    return(C_out[[1]])
-  }
-  return(C_out)
+  p <- mod1$pdes
+  widths1 <- apply(mod1$range.des, 2, diff)
+  widths2 <- apply(mod2$range.des, 2, diff)
+  C_out <- lapply(seq_len(nrow(mcmc.use)), function(i) {
+    G1 <- matrix(grads1[i, , , drop=FALSE], nrow=n_mc, ncol=p)
+    G2 <- matrix(grads2[i, , , drop=FALSE], nrow=n_mc, ncol=p)
+    C <- crossprod(G1, G2) / n_mc
+    if (!use_native_scale) C <- C * tcrossprod(widths1, widths2)
+    C
+  })
+  if (length(C_out) == 1L) C_out[[1L]] else C_out
 }
-

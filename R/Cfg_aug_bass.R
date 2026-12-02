@@ -6,7 +6,7 @@
 #' @param mod2 second fitted (functional) BASS model. The output of the bass() or bassPCA() functions.
 #' @param prior a list, like one returned by the \code{build_prior()} function. See the documentation for details.
 #' @param mcmc.use a vector of indices telling which mcmc draws to use
-#' @param use_native_scale logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
+#' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.true What are the true values of the functional variable, for a bassPCA model?
 #' @param verbose logical; should progress be displayed?
 #' @return A list representing the posterior distribution of the Constantine matrix.

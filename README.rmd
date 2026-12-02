@@ -5,7 +5,7 @@ bibliography: README-bib.bib
 ---
 
 [![License: GPL v3](https://img.shields.io/badge/License-BSD_3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-`r badger::badge_devel("knrumsey/concordance", "purple")`
+`r badger::badge_devel("knrumsey/coactivity", "purple")`
 
 
 
@@ -39,7 +39,7 @@ devtools::install_github("knrumsey/coactivity")
 ```
 
 
-This R package is based on the method described [here](https://www.tandfonline.com/doi/pdf/10.1080/10618600.2023.2277297) and [here](https://www.tandfonline.com/doi/pdf/10.1080/00401706.2024.2407314). A vignette for this package is also available and can be viewed by typing `browseVignettes("concordance")` in R (after installation). 
+This R package is based on the method described [here](https://www.tandfonline.com/doi/pdf/10.1080/10618600.2023.2277297) and [here](https://www.tandfonline.com/doi/pdf/10.1080/00401706.2024.2407314). A vignette for this package is also available and can be viewed by typing `browseVignettes("coactivity")` in R (after installation).
 
 ### Example Usage
 

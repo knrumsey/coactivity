@@ -1,4 +1,4 @@
 library(testthat)
-library(concordance)
+library(coactivity)
 
-test_check("concordance")
+test_check("coactivity")

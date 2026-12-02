@@ -1,4 +1,5 @@
 test_that("simple polynomial example with multivariate Gaussian measure", {
+  set.seed(104)
   cat('simple polynomial example test with multivariate Gaussian measure')
 
   f <- function(x){
@@ -61,7 +62,7 @@ test_that("simple polynomial example with multivariate Gaussian measure", {
   Z <- X0%*%A
 
   mod4 <- BASS::bass(Z, y, nmcmc=25000, nburn=20000, thin=5)
-  Cba4z <- C_bass(mod4, pr)
+  Cba4z <- C_bass(mod4, pr, use_native_scale=TRUE)
   Cba4 <- t(A)%*%Cba4z%*%A
 
   d1 <- max(abs(Cba4-Cmc4))/max(Cba4)

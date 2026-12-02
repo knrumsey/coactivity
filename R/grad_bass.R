@@ -4,12 +4,12 @@
 #' predictions for the gradient of f.
 #'
 #' @param object A fitted model, output from the bass function
-#' @param newdata A matrix of input locations at which to evaluate the gradient. The columns should correspond to the same variables used in the \code{bass} function.
+#' @param newdata A matrix of input locations in the original (native) input coordinates at which to evaluate the gradient. The columns should correspond to the same variables used in the \code{bass} function.
 #' @param mcmc.use A vector indexing which MCMC iterations to be used.
 #' @param smoothing_width When positive, splines are replaced with smooth differentiable alternatives.
 #' @param verbose logical; should progress be displayed
 #' @export
-#' @return An array of gradient evaluations. First dimension indexes MCMC iteration, second dimension indexes input location, third dimension indexes the input variable.
+#' @return An array of gradient evaluations. First dimension indexes MCMC iteration, second dimension indexes input location, third dimension indexes the input variable. Derivatives are with respect to the native input coordinates.
 #' @examples
 #' #' # simulate data (Friedman function with first variable as functional)
 #' n <- 500
@@ -42,15 +42,19 @@ gradient_bass <- function(object, newdata, mcmc.use=NULL, smoothing_width=0, ver
 
     # Number of basis functions
     M <- object$nbasis[mcmc_iter]
-    beta <- object$beta[mcmc_iter, 2:(M+1)] # Skip intercept
+    beta <- object$beta[mcmc_iter, 1 + seq_len(M)] # Skip intercept
 
     # Loop over each basis function
-    for(m in 1:M){
+    for(m in seq_len(M)){
       nint <- object$n.int.des[model_number, m]
-      knotInds <- object$knotInd.des[model_number, m, 1:nint]
-      signs <- object$signs.des[model_number, m, 1:nint]
-      vars <- object$vars.des[model_number, m, 1:nint]
-      knots <- sapply(seq_along(vars), function(i) object$xx.des[knotInds[i], vars[i]])
+      signs <- object$signs.des[model_number, m, seq_len(nint)]
+      vars <- object$vars.des[model_number, m, seq_len(nint)]
+      if (isTRUE(object$wasfunc) || inherits(object, "gbass")) {
+        knots <- object$knots.des[model_number, m, seq_len(nint)]
+      } else {
+        knotInds <- object$knotInd.des[model_number, m, seq_len(nint)]
+        knots <- sapply(seq_along(vars), function(i) object$xx.des[knotInds[i], vars[i]])
+      }
 
       # Account for Devin's scaling factors
       d <- 1/((signs + 1)/2 - signs*knots)

@@ -1,4 +1,5 @@
 test_that("simple polynomial example for bivariate concordance", {
+  set.seed(103)
   cat('simple polynomial example test: bivariate concordance check')
 
   f <- function(x){

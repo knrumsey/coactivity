@@ -5,7 +5,7 @@
 #' @param mod a fitted BASS model. The output of the bass() or bassPCA() functions.
 #' @param prior a list, like one returned by the \code{build_prior()} function. See the documentation for details.
 #' @param mcmc.use a vector of indices telling which mcmc draws to use
-#' @param use_native_scale logical (default `TRUE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
+#' @param use_native_scale logical (default `FALSE`). Determines the scale of the inputs for computing the \( C \)-matrix. When `TRUE`, the \( C \)-matrix is computed on the original (native) scale of the input variables. When `FALSE`, the \( C \)-matrix corresponds to the inputs normalized to the \([0, 1]\) range, as used internally by BASS. This also affects derived quantities, such as activity scores..
 #' @param func.use a vector indicating which values of the functional variable to compute C for, if applicable
 #' @param func.true An optional vector of values for the functional variable in bassPCA. Should have length equal to nrow(bassPCA$dat$basis).
 #' @param pca_method takes value 1 or 2 to indicate which method should be used for estimating C. See details.
@@ -214,7 +214,7 @@ C_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale
   # Make constantine matrix
   Cf_post <- list()
   # Get transformation matrix
-  A_tform <- diag(1/apply(mod$range.des, 2, diff))
+  input_widths <- apply(mod$range.des, 2, diff)
   for(r in seq_along(mcmc.use)){
     #Compute only the stuff we will need for every iteration
     rr <- mcmc.use[r]
@@ -417,7 +417,7 @@ C_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale
       }
       if(use_native_scale){
         # Transform back to native space
-        Cf <- t(A_tform)%*%Cf%*%A_tform
+        Cf <- Cf / tcrossprod(input_widths)
       }
     }
     if(verbose & length(mcmc.use > 5) & r %in% round(seq(0, length(mcmc.use), length.out=5))[-1]){

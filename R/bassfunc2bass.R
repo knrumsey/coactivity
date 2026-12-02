@@ -2,7 +2,7 @@
 #'
 #' The argument to this function is the output of a \code{bass()} call when a single functional variable is specified using the \code{xx.func} argument.
 #' Note that the resulting model may not be a valid bass object for some applications,
-#' but the resulting model can be passed to \code{concordance::C_bass()} and related functions.
+#' but the resulting model can be passed to \code{coactivity::C_bass()} and related functions.
 #'
 #' @param bfm an object of class bass, where a functional variable has been specified.
 #' @export
