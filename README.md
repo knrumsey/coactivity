@@ -1,9 +1,9 @@
 coactivity: Active and Co-active Subspaces in R
 ================
 
-[![License: GPL
-v3](https://img.shields.io/badge/License-BSD_3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![](https://img.shields.io/badge/devel%20version-0.1.0-purple.svg)](https://github.com/knrumsey/coactivity)
+[![License: BSD
+3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
+[![](https://img.shields.io/badge/version-1.0.0-purple.svg)](https://github.com/knrumsey/coactivity)
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
@@ -34,7 +34,11 @@ efficient and accurate when the dimension of the input space is large
 and admits a large class of *measures* for the inputs.
 
 The package can also be used to estimate *co-active subspaces*, as
-described in K. N. Rumsey et al. (2024).
+described in K. N. Rumsey et al. (2024). These describe input directions
+along which two computer models change together (or in opposite
+directions). Both active and co-active subspaces can be computed for
+scalar or functional responses, with uncertainty propagated through
+posterior draws of the BASS emulator.
 
 To install this package, use
 
@@ -47,8 +51,8 @@ This R package is based on the method described
 [here](https://www.tandfonline.com/doi/pdf/10.1080/10618600.2023.2277297)
 and
 [here](https://www.tandfonline.com/doi/pdf/10.1080/00401706.2024.2407314).
-A vignette for this package is also available and can be viewed by
-typing `browseVignettes("coactivity")` in R (after installation).
+See the function help pages (e.g., `?C_bass`) and the scripts in
+[inst/](inst/) for additional examples.
 
 ### Example Usage
 
@@ -70,8 +74,9 @@ y <- apply(X, 1, f, t = 0.5)
 # Fit BASS model (scalar response)
 mod <- BASS::bass(X, y)
 
-# Estimate C matrix
-C <- coactivity::C_bass(mod, mcmc.use=seq(1000, 10000, by=1000))
+# Estimate C matrix at 10 stored posterior draws
+draws <- unique(round(seq(1, length(mod$nbasis), length.out=10)))
+C <- coactivity::C_bass(mod, mcmc.use=draws)
 
 # Combine (or alternatively, study the samples)
 C_post_mean <- apply(simplify2array(C), 1:2, mean)
@@ -81,6 +86,29 @@ W <- eigen(C_post_mean)$vectors
 Lambda <- eigen(C_post_mean)$values
 ```
 
+By default, the matrix functions use the last stored posterior draw. A
+single draw returns a matrix; multiple draws return a list. For
+functional response, multiple requested time points add an outer list
+indexed by time.
+
+To compare two computer models, use `Cfg_bass()`. Its output is the
+generally nonsymmetric cross-gradient matrix; the co-active subspace is
+based on its symmetrized version, $V = (C_{fg} + C_{fg}^T)/2$.
+
+``` r
+# Fit a second model on the same inputs
+z <- y + 5 * X[, 1] * X[, 5]
+mod_g <- BASS::bass(X, z)
+
+# Joint analysis of the two models
+Cfg <- Cfg_bass(mod, mod_g)
+V <- (Cfg + t(Cfg)) / 2
+coactivity_scores(V, k=2)
+concordance(mod, mod_g)
+```
+
+### Functional Response
+
 For functional response, we can do this three different ways.
 
 1.  A list of scalar-response BASS models
@@ -88,16 +116,84 @@ For functional response, we can do this three different ways.
 3.  A functional response BASS model using orthogonal basis
     decomposition, e.g., via `bassPCA()`.
 
-There is generally no reason to use method 1, as methods 2 and 3 are
-often preferable. Note that method 3 is likely to be much more efficient
-for functional response, though method 2 can lead to better model fits
-in some circumstances.
+Methods 2 and 3 are often preferable, though method 1 is useful if you
+already have a collection of scalar-response models. Note that method 3
+is likely to be much more efficient for functional response, though
+method 2 can lead to better model fits in some circumstances.
 
-Moving beyond typical active subspaces, consider also *co-active
-subspaces* with `Cfg_bass()` or the Zahm (and co-Zahm) matrices with
-`K_bass()` and `Kfg_bass()`. Finally, to treat the functional variable
-$t$ as just another input to the model, use `C_aug_bass()` and
-`Cfg_aug_bass()`.
+For functional response, we can study the subspace at selected values of
+$t$, average over $t$ using the Zahm matrix, or treat $t$ as just
+another input to the model.
+
+``` r
+# Fit a functional response model using PCA
+xfunc <- seq(0, 1, length.out=25)
+yfunc <- t(apply(X, 1, f, t=xfunc))
+mod_func <- BASS::bassPCA(X, yfunc)
+
+# Pointwise, aggregated, and augmented analyses
+C_t <- C_bass(mod_func, func.use=c(0, 0.5, 1), func.true=xfunc)
+C_agg <- C_agg_bass(mod_func, func.true=xfunc)
+C_aug <- C_aug_bass(mod_func, func.true=xfunc)
+```
+
+The corresponding two-model calculations use `Cfg_bass()`,
+`Cfg_agg_bass()`, and `Cfg_aug_bass()`. The older names `K_bass()` and
+`Kfg_bass()` remain as deprecated aliases for the aggregated matrices.
+The augmented matrices include derivatives with respect to $t$,
+including contributions from the PCA response mean and scale.
+
+For PCA models, `func.true` gives the functional grid in its original
+units (equally spaced on $[0,1]$ by default). For direct functional BASS
+models, fixed-time `func.use` values use BASS’s normalized $[0,1]$
+coordinates. In aggregation, `prior_func` can be a continuous density
+function or a vector of discrete weights over the requested times.
+
+### Input Measures and Other Quantities
+
+The default input measure is independent uniform distributions over the
+training ranges. Use `build_prior()` for uniform, normal, beta, or gamma
+marginals, including truncated distributions and mixtures within a
+family. For example,
+
+``` r
+prior <- build_prior(rep("normal", 5), lower=0, upper=1,
+                     mu=0.5, sigma=0.2)
+C_normal <- C_bass(mod, prior=prior)
+```
+
+Prior parameters are supplied in the original input units. By default,
+the matrix functions (and scores computed from them) use inputs
+normalized to $[0,1]$; set `use_native_scale=TRUE` for derivatives in
+the original units. When comparing models, use the same input measure
+for both. For PCA augmentation, the prior list includes one additional
+marginal for time.
+
+A few other useful functions:
+
+- `activity_scores()` and `coactivity_scores()` summarize the
+  contribution of each input. `concordance()` summarizes overall
+  gradient alignment between two models.
+- `shapley_grad()` and `coshapley_grad()` compute derivative-based
+  Shapley and co-Shapley scores (also available as `derSHAP()` and
+  `coderSHAP()`).
+- `E_bass()`, `Z_bass()`, and `gradient_bass()` compute the expected
+  response, expected gradient, and gradients at specified inputs,
+  respectively. `gradient_bass()` uses original input units.
+- `C_bass_mc()` and `Cfg_bass_mc()` provide Monte Carlo alternatives to
+  the analytic matrix calculations, including support for custom input
+  samplers.
+- `bassfunc2bass_fixed_t()` and `bassPCA2bass_fixed_t()` extract scalar
+  models at fixed times; `bassfunc2bass()` treats the functional
+  coordinates as additional inputs; `basslc2bass()` combines scalar
+  models into a single linear combination.
+
+The analytic calculations assume independent continuous inputs and
+degree-one splines. Higher spline degrees are supported by
+`gradient_bass()` and the Monte Carlo matrix functions. Functional PCA
+augmentation integrates the interpolated basis expansion between grid
+points; time aggregation uses weighted averages of the pointwise
+matrices.
 
 ## Copyright Notice
 
