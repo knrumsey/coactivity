@@ -106,14 +106,6 @@ E_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL){
       }
       prior[[i]]$mean <- scale_range(prior[[i]]$mean, mod$range.des[,i])
       prior[[i]]$sd <- prior[[i]]$sd/(mod$range.des[2,i] - mod$range.des[1,i])
-      prior[[i]]$z <- pnorm((prior[[i]]$trunc[2]-prior[[i]]$mean)/prior[[i]]$sd) - pnorm((prior[[i]]$trunc[1]-prior[[i]]$mean)/prior[[i]]$sd)
-      cc <- sum(prior[[i]]$weights*prior[[i]]$z)
-      prior[[i]]$weights <- prior[[i]]$weights/cc
-      # DF: prior[[i]]$z
-      # change weights with truncation
-      # divide by cc instead to keep the same prior shape
-      # does the truncation change the distribution shape in the non-truncated regions??
-
       #Check for extrapolation
       qq <- qnorm(c(0.001, 0.999), prior[[i]]$mean, prior[[i]]$sd)
       if((qq[1] < 0 - 0.1) | (qq[2] > 1 + 0.1)){
@@ -138,8 +130,9 @@ E_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL){
       if(abs(min(mod$xx.des[,i]) - 0) > 0.01){
         warning("For dist=\"gamma\", data should be shifted to have a minimum of 0 BEFORE fitting bass model")
       }
-      prior[[i]]$rate = prior[[i]]$rate * prior[[i]]$trunc[2]
+      prior[[i]]$rate <- prior[[i]]$rate * diff(mod$range.des[,i])
     }
+    prior[[i]] <- prepare_truncated_prior(prior[[i]])
   }
 
   # Make Z vector

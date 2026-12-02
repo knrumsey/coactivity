@@ -19,7 +19,9 @@
 #'   or p-by-K matrices. A K-vector is also accepted for shared component parameters
 #'   when K differs from p; use a matrix to avoid ambiguity. Truncation bounds are
 #'   shared by all components of a marginal. Zero-weight components are omitted,
-#'   so their parameters may be NA.
+#'   so their parameters may be NA. Weights describe the mixture before truncation;
+#'   the entire mixture is then conditioned on the specified bounds. This updates
+#'   each component's probability in proportion to its mass inside the bounds.
 #' @examples
 #' # Uniform priors for five inputs
 #' build_prior(rep("uniform", 5), lower = 0, upper = 1)
@@ -225,25 +227,16 @@ normalize_prior_component <- function(prior) {
 }
 
 get_prior_generator <- function(obj) {
-  obj <- lapply(obj, normalize_prior_component)
-  for (pr in obj) {
-    if (pr$dist == "uniform" && is.null(pr$trunc)) stop("Uniform sampling requires finite bounds")
-  }
+  obj <- lapply(obj, prepare_truncated_prior)
+  component_weights <- lapply(obj, function(pr) {
+    pr$weights * pr$.component_mass / pr$.truncation_mass
+  })
   function() {
-    vapply(obj, function(pr) {
+    vapply(seq_along(obj), function(i) {
+      pr <- obj[[i]]
       K <- length(pr$weights)
-      comp <- if (K == 1L) 1L else sample.int(K, size = 1L, prob = pr$weights)
-      bounds <- if (is.null(pr$trunc)) c(-Inf, Inf) else pr$trunc
-      repeat {
-        val <- switch(pr$dist,
-                      uniform = runif(1,
-                        min = if (is.null(pr$lower)) bounds[1] else pr$lower,
-                        max = if (is.null(pr$upper)) bounds[2] else pr$upper),
-                      normal = rnorm(1, mean = pr$mean[comp], sd = pr$sd[comp]),
-                      beta = rbeta(1, shape1 = pr$shape1[comp], shape2 = pr$shape2[comp]),
-                      gamma = rgamma(1, shape = pr$shape[comp], rate = pr$rate[comp]))
-        if (val >= bounds[1] && val <= bounds[2]) return(val)
-      }
+      comp <- if (K == 1L) 1L else sample.int(K, size = 1L, prob = component_weights[[i]])
+      draw_prior_component(pr, comp)
     }, numeric(1), USE.NAMES = FALSE)
   }
 }

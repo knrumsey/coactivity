@@ -143,7 +143,7 @@ test_that("built priors agree with historical priors in analytic consumers", {
   expect_equal(C_bass(mod, gamma), C_bass(mod, legacy_gamma))
 })
 
-test_that("analytic consumers preserve mixture weights", {
+test_that("analytic consumers condition the supplied mixture weights", {
   mod <- prior_test_model()
   consumers <- list(
     function(pr) C_bass(mod, prior = pr, verbose = FALSE),
@@ -168,8 +168,20 @@ test_that("analytic consumers preserve mixture weights", {
       pr$weights <- 1
       list(pr, uniform)
     })
+    # Original weights are updated by each component's retained probability.
+    masses <- switch(mixture$dist,
+      normal = pnorm(mixture$trunc[2], mixture$mean, mixture$sd) -
+               pnorm(mixture$trunc[1], mixture$mean, mixture$sd),
+      beta = pbeta(mixture$trunc[2], mixture$shape1, mixture$shape2) -
+             pbeta(mixture$trunc[1], mixture$shape1, mixture$shape2),
+      gamma = pgamma(mixture$trunc[2], mixture$shape, rate = mixture$rate) -
+              pgamma(mixture$trunc[1], mixture$shape, rate = mixture$rate)
+    )
+    conditional_weights <- as.numeric(mixture$weights) * as.numeric(masses)
+    conditional_weights <- conditional_weights / sum(conditional_weights)
     for (consumer in consumers) {
-      expected <- 0.25 * consumer(components[[1]]) + 0.75 * consumer(components[[2]])
+      expected <- conditional_weights[1] * consumer(components[[1]]) +
+                  conditional_weights[2] * consumer(components[[2]])
       expect_equal(consumer(list(mixture, uniform)), expected, tolerance = 1e-10)
     }
   }

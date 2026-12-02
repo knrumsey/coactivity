@@ -49,7 +49,9 @@ Distribution parameters can be scalars, vectors of values per input,
   or p-by-K matrices. A K-vector is also accepted for shared component parameters
   when K differs from p; use a matrix to avoid ambiguity. Truncation bounds are
   shared by all components of a marginal. Zero-weight components are omitted,
-  so their parameters may be NA.
+  so their parameters may be NA. Weights describe the mixture before truncation;
+  the entire mixture is then conditioned on the specified bounds. This updates
+  each component's probability in proportion to its mass inside the bounds.
 }
 \examples{
 # Uniform priors for five inputs

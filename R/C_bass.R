@@ -182,14 +182,6 @@ C_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale
       }
       prior[[i]]$mean <- scale_range(prior[[i]]$mean, mod$range.des[,i])
       prior[[i]]$sd <- prior[[i]]$sd/(mod$range.des[2,i] - mod$range.des[1,i])
-      prior[[i]]$z <- pnorm((prior[[i]]$trunc[2]-prior[[i]]$mean)/prior[[i]]$sd) - pnorm((prior[[i]]$trunc[1]-prior[[i]]$mean)/prior[[i]]$sd)
-      cc <- sum(prior[[i]]$weights*prior[[i]]$z)
-      prior[[i]]$weights <- prior[[i]]$weights/cc
-      # DF: prior[[i]]$z
-      # change weights with truncation
-      # divide by cc instead to keep the same prior shape
-      # does the truncation change the distribution shape in the non-truncated regions??
-
       #Check for extrapolation
       qq <- qnorm(c(0.001, 0.999), prior[[i]]$mean, prior[[i]]$sd)
       if((qq[1] < 0 - 0.1) | (qq[2] > 1 + 0.1)){
@@ -214,8 +206,9 @@ C_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale
       if(abs(min(mod$xx.des[,i]) - 0) > 0.01){
         warning("For dist=\"gamma\", data should be shifted to have a minimum of 0 BEFORE fitting bass model")
       }
-      prior[[i]]$rate = prior[[i]]$rate * prior[[i]]$trunc[2]
+      prior[[i]]$rate <- prior[[i]]$rate * diff(mod$range.des[,i])
     }
+    prior[[i]] <- prepare_truncated_prior(prior[[i]])
   }
 
   # Make constantine matrix
@@ -442,121 +435,37 @@ C_bass_univariate <- function(mod, prior = NULL, mcmc.use=NULL, use_native_scale
 
 
 
-# Computes the truncated moments with respect to the prior
+# Integrate over the requested interval under the conditioned whole mixture.
 XI_FUNC <- function(pow, a, b, prior){
+  if (is.null(prior$.truncation_mass)) prior <- prepare_truncated_prior(prior)
   astar <- max(a, prior$trunc[1])
-  bstar <- max(astar, min(b, prior$trunc[2]))
-
-  if(bstar > astar){
-    # Number of components in mixture
-    L <- length(prior$weights)
-    res <- 0
-    for(ell in 1:L){
-      distribution <- prior$dist
-      if(distribution == "uniform"){
-        res <- res + XI_FUNC_UNIF(pow, astar, bstar, prior, ell)*prior$weights[ell]
-      }
-      if(distribution == "normal"){
-        res <- res + XI_FUNC_TNORM_SVW(pow, astar, bstar, prior, ell)*prior$weights[ell]
-      }
-      if(distribution == "beta"){
-        res <- res + XI_FUNC_BETA(pow, astar, bstar, prior, ell)*prior$weights[ell]
-      }
-      if(distribution == "gamma"){
-        res <- res + XI_FUNC_GAMMA(pow, astar, bstar, prior, ell)*prior$weights[ell]
-      }
-    }
-    return(res)
-  }else{
-    return(0)
-  }
+  bstar <- min(b, prior$trunc[2])
+  if (bstar <= astar) return(0)
+  active <- which(prior$.component_mass > 0 & prior$weights > 0)
+  moments <- prior_raw_moment(pow, astar, bstar, prior, active)
+  sum(prior$weights[active] * moments) / prior$.truncation_mass
 }
 
 XI_FUNC_TNORM <- function(pow, a, b, prior, ell){
-  mu    <- prior$mean[ell]
-  sigma <- prior$sd[ell]
-  tau0  <- prior$trunc[1]
-  tau1  <- prior$trunc[2]
-  AA    <- (a-mu)/sigma
-  BB    <- (b-mu)/sigma
-  if(is.infinite(AA)) AA <- sign(AA)*1e4*sigma
-  if(is.infinite(BB)) BB <- sign(BB)*1e4*sigma
-  Z0    <- (pnorm(BB) - pnorm(AA))/(pnorm((tau1 - mu)/sigma) - pnorm((tau0-mu)/sigma))
-  term  <- 1
-  if(pow == 1){
-    Z1 <- (dnorm(AA) - dnorm(BB))/(pnorm(BB) - pnorm(AA))
-    term <- mu + sigma*Z1
-  }
-  if(pow == 2){
-    Z1 <- (dnorm(AA) - dnorm(BB))/(pnorm(BB) - pnorm(AA))
-    Z2 <- 1 - (AA*dnorm(AA) - BB*dnorm(BB))/(pnorm(BB) - pnorm(AA))
-    term <- mu^2 + 2*sigma*mu*Z1 + sigma^2*Z2
-  }
-  return(Z0*term)
+  XI_FUNC_TNORM_SVW(pow, a, b, prior, ell)
 }
-
 
 XI_FUNC_TNORM_SVW <- function(pow, a, b, prior, ell){
-  mu    <- prior$mean[ell]
-  sigma <- prior$sd[ell]
-  tau0  <- prior$trunc[1]
-  tau1  <- prior$trunc[2]
-  AA    <- (a-mu)/sigma
-  BB    <- (b-mu)/sigma
-  T1    <- (tau1-mu)/sigma
-  T0    <- (tau0-mu)/sigma
-  if(is.infinite(AA)) AA <- sign(AA)*1e6*sigma
-  if(is.infinite(BB)) BB <- sign(BB)*1e6*sigma
-
-  Delta1 <- pnorm(BB) - pnorm(AA)
-  Delta2 <- pnorm(T1) - pnorm(T0)
-
-  term  <- 0
-  if(pow == 1){
-    Z1     <- dnorm(AA) - dnorm(BB)
-    term   <- sigma*Z1
-  }
-  if(pow == 2){
-    Z1     <- dnorm(AA) - dnorm(BB)
-    # Integral of z^2 * phi(z): Phi(z) - z * phi(z).
-    Z2     <- Delta1 + AA*dnorm(AA) - BB*dnorm(BB)
-    term   <- 2*sigma*mu*Z1 + sigma^2*Z2
-  }
-  res <- Delta1*mu^pow/Delta2 + term/Delta2
-  return(res)
+  prior$dist <- "normal"
+  prior_conditional_moment(pow, a, b, prior, ell)
 }
 
-
 XI_FUNC_UNIF <- function(pow, a, b, prior, ell){
-  tau0  <- prior$trunc[1]
-  tau1  <- prior$trunc[2]
-  res <- (b^(pow+1) - a^(pow+1))/((tau1-tau0)*(pow+1))
-  return(res)
+  prior$dist <- "uniform"
+  prior_conditional_moment(pow, a, b, prior, ell)
 }
 
 XI_FUNC_BETA <- function(pow, a, b, prior, ell){
-  shape1 <- prior$shape1[ell]
-  shape2 <- prior$shape2[ell]
-  num    <- zipfR::Ibeta(b, shape1 + pow, shape2) - zipfR::Ibeta(a, shape1 + pow, shape2)
-  den    <- beta(shape1, shape2)
-  return(num/den)
+  prior$dist <- "beta"
+  prior_conditional_moment(pow, a, b, prior, ell)
 }
 
 XI_FUNC_GAMMA <- function(pow, a, b, prior, ell){
-  alpha <- if(is.null(prior$shape)) prior$scale[ell] else prior$shape[ell]
-  beta  <- prior$rate[ell]
-  num   <- zipfR::Igamma(alpha+pow, beta*b) - zipfR::Igamma(alpha+pow, beta*a)
-  den   <- beta^pow*gamma(alpha)
-  return(num/den)
+  prior$dist <- "gamma"
+  prior_conditional_moment(pow, a, b, prior, ell)
 }
-
-
-
-
-
-
-
-
-
-
-
