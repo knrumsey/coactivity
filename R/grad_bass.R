@@ -40,65 +40,64 @@ gradient_bass <- function(object, newdata, mcmc.use=NULL, smoothing_width=0, ver
   L <- length(mcmc.use)
 
   grads <- array(0, dim = c(L, n, p))
-  for(ell in 1:L){
-    if(verbose & (ell %% 100) == 0){
-      cat("Starting MCMC iteration", ell, "\n")
-    }
-    mcmc_iter = mcmc.use[ell]
-    model_number = object$model.lookup[mcmc_iter]
+  if (n == 0L) return(grads)
 
-    # Number of basis functions
-    M <- object$nbasis[mcmc_iter]
-    beta <- object$beta[mcmc_iter, 1 + seq_len(M)] # Skip intercept
+  # Draws with the same basis structure differ only in their coefficients.
+  # Keep their requested positions, including duplicates and arbitrary ordering.
+  keys <- paste(object$model.lookup[mcmc.use], object$nbasis[mcmc.use], sep=":")
+  groups <- split(seq_len(L), match(keys, unique(keys)))
+  explicit_knots <- isTRUE(object$wasfunc) || inherits(object, "gbass")
+  gbass <- inherits(object, "gbass")
+  completed <- 0L
 
-    # Loop over each basis function
-    for(m in seq_len(M)){
+  for (rows in groups) {
+    draws <- mcmc.use[rows]
+    model_number <- object$model.lookup[draws[1L]]
+    M <- object$nbasis[draws[1L]]
+    beta <- object$beta[draws, 1 + seq_len(M), drop=FALSE]
+
+    for (m in seq_len(M)) {
       nint <- object$n.int.des[model_number, m]
-      signs <- object$signs.des[model_number, m, seq_len(nint)]
-      vars <- object$vars.des[model_number, m, seq_len(nint)]
-      if (isTRUE(object$wasfunc) || inherits(object, "gbass")) {
-        knots <- object$knots.des[model_number, m, seq_len(nint)]
+      if (nint == 0L) next # Constant terms have zero gradient.
+      factors <- seq_len(nint)
+      signs <- object$signs.des[model_number, m, factors]
+      vars <- object$vars.des[model_number, m, factors]
+      if (explicit_knots) {
+        knots <- object$knots.des[model_number, m, factors]
       } else {
-        knotInds <- object$knotInd.des[model_number, m, seq_len(nint)]
-        knots <- sapply(seq_along(vars), function(i) object$xx.des[knotInds[i], vars[i]])
+        knotInds <- object$knotInd.des[model_number, m, factors]
+        knots <- object$xx.des[cbind(knotInds, vars)]
       }
 
-      # Account for Devin's scaling factors
       normalizers <- (signs + 1)/2 - signs*knots
-      if (inherits(object, "gbass") || any(normalizers == 0)) normalizers[] <- 1
-      d <- 1/normalizers
-      signs <- signs*d
+      if (gbass || any(normalizers == 0)) normalizers[] <- 1
+      signs <- signs/normalizers
 
-      # Loop only over variables in vars (u_{im} = 1)
-      for(j in vars){
-        ind <- which(j == vars)
-        # Compute derivative only for variable j
-        curr <- rep(NA, n)
-        for(i in 1:n){
-          # Compute h_jm'(x_j)
-          #h_prime <- beta[m] * signs[ind] * as.numeric(signs[ind] * (X[i, j] - knots[ind]) > 0)
-          z <- signs[ind] * (X[i, j] - knots[ind])
-          h_prime <- beta[m] * degree * signs[ind] * d_softplus(z, smoothing_width) *
-            softplus(z, smoothing_width)^(degree-1)
+      # Evaluate each hinge once for all locations, then use the product rule.
+      z <- sweep(sweep(X[, vars, drop=FALSE], 2, knots, "-"), 2, signs, "*")
+      hinge <- softplus(z, smoothing_width)
+      values <- hinge^degree
+      derivatives <- sweep(degree * d_softplus(z, smoothing_width) *
+                             hinge^(degree-1), 2, signs, "*")
 
-          # Compute product of h_km(x_k) for k != j
-          vars_left <- vars[-ind]
-          signs_left <- signs[-ind]
-          knots_left <- knots[-ind]
-          res_prod <- 1
-          for(k in seq_along(vars_left)){
-            jprime <- vars_left[k]
-            #res_prod <- res_prod * as.numeric(signs_left[k] * (X[i, jprime] - knots_left[k]) > 0)
-            #hinge_val <- signs_left[k] * (X[i, jprime] - knots_left[k])
-            #hing_val <- pmax(hinge_val, 0)
-            hinge_val <- softplus(signs_left[k] * (X[i, jprime] - knots_left[k]), smoothing_width)^degree
-            res_prod  <- res_prod * hinge_val
-          }
-          curr[i] <- h_prime * res_prod
-        }
-        grads[ell, , j] <- grads[ell, , j] + curr / ranges[j]
+      # Prefix/suffix products avoid division by hinges, which may be zero.
+      # Only one basis term is held in memory, not derivatives of all bases.
+      left <- matrix(1, n, nint)
+      if (nint > 1L) for (k in 2:nint)
+        left[, k] <- left[, k-1L] * values[, k-1L]
+      right <- rep(1, n)
+      for (k in rev(factors)) {
+        j <- vars[k]
+        curr <- derivatives[, k] * left[, k] * right / ranges[j]
+        contribution <- tcrossprod(beta[, m], curr)
+        grads[rows, , j] <- matrix(grads[rows, , j], nrow=length(rows), ncol=n) +
+          contribution
+        right <- right * values[, k]
       }
     }
+    completed <- completed + length(rows)
+    if (verbose && (completed == L || completed %/% 100L > (completed-length(rows)) %/% 100L))
+      cat("Processed", completed, "of", L, "MCMC gradient draws\n")
   }
   return(grads)
 }
